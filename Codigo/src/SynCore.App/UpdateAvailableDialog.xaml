@@ -1,0 +1,28 @@
+<UserControl x:Class="SynCore.App.UpdateAvailableDialog" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Visibility="Collapsed" Background="Transparent" Focusable="True" KeyboardNavigation.TabNavigation="Cycle" PreviewKeyDown="Dialog_PreviewKeyDown">
+  <Grid Background="#B8000000">
+    <Border Width="680" MaxHeight="650" Margin="28" Padding="0" HorizontalAlignment="Center" VerticalAlignment="Center" Background="{DynamicResource BackgroundPrimaryBrush}" BorderBrush="{DynamicResource BorderAccentBrush}" BorderThickness="1" CornerRadius="14">
+      <Border.Effect><DropShadowEffect Color="#CC000000" BlurRadius="30" ShadowDepth="8" Opacity="0.8"/></Border.Effect>
+      <Grid>
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <Grid Margin="22,18,16,16">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+          <Border Width="46" Height="46" Padding="4" Background="{DynamicResource SidebarBrandBrush}" BorderBrush="{DynamicResource BorderDefaultBrush}" BorderThickness="1" CornerRadius="11"><Image Source="/SynCore;component/Assets/Branding/avatar-tile-logo.png" Stretch="Uniform"/></Border>
+          <TextBlock Grid.Column="1" Text="Nueva actualización disponible" FontSize="23" FontWeight="SemiBold" VerticalAlignment="Center" Margin="14,0,8,0"/>
+          <Button x:Name="CloseButton" Grid.Column="2" Content="×" Click="Postpone_Click" Style="{StaticResource CompactButtonStyle}" Background="Transparent" BorderBrush="Transparent" FontSize="25" FontWeight="Light" MinWidth="38" Height="38" Padding="0" Margin="0" ToolTip="Más tarde"/>
+        </Grid>
+        <Border Grid.Row="1" BorderBrush="{DynamicResource BorderDefaultBrush}" BorderThickness="0,1,0,0" Padding="22,14,22,12">
+          <StackPanel>
+            <TextBlock Text="Hay una nueva versión estable de SYNCORE disponible." Style="{StaticResource SecondaryTextStyle}" FontSize="15" Margin="0,0,0,12"/>
+            <Border HorizontalAlignment="Left" Background="{DynamicResource SurfaceElevatedBrush}" BorderBrush="{DynamicResource BorderDefaultBrush}" BorderThickness="1" CornerRadius="9" Padding="13,9">
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Center"><Border Width="35" Height="35" Background="{DynamicResource BrandBlueBrush}" CornerRadius="18"><TextBlock Text="↑" FontSize="25" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="White"/></Border><TextBlock x:Name="VersionText" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center" Margin="12,0,14,0"/><TextBlock Text="Estable" Foreground="{DynamicResource BrandCyanBrush}" VerticalAlignment="Center"/></StackPanel>
+            </Border>
+          </StackPanel>
+        </Border>
+        <Border Grid.Row="2" Margin="22,0,22,0" Padding="14,12" Background="{DynamicResource SurfacePrimaryBrush}" BorderBrush="{DynamicResource BorderDefaultBrush}" BorderThickness="1" CornerRadius="9">
+          <Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions><TextBlock Text="✦  Novedades en esta versión" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,8"/><FlowDocumentScrollViewer x:Name="NotesViewer" Grid.Row="1" MaxHeight="290" IsToolBarVisible="False" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Background="Transparent" BorderThickness="0"/></Grid>
+        </Border>
+        <Grid Grid.Row="3" Margin="22,14,22,18"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><Button x:Name="LaterButton" Grid.Column="1" Content="Más tarde" Click="Postpone_Click" Style="{StaticResource SecondaryButtonStyle}" MinWidth="135"/><Button x:Name="UpdateButton" Grid.Column="2" Content="Actualizar ahora" Click="Update_Click" Style="{StaticResource PrimaryButtonStyle}" MinWidth="165"/></Grid>
+      </Grid>
+    </Border>
+  </Grid>
+</UserControl>

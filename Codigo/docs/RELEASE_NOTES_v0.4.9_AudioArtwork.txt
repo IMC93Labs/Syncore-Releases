@@ -1,0 +1,12 @@
+GAME SYNC HUB v0.4.9 - AUDIO & ARTWORK
+
+- Pack de audio original definitivo a 48 kHz y 16 bits.
+- Nueva pista ambiental única de 150 segundos, luminosa, espacial y tecnológica.
+- Sonidos diferenciados para navegación, aceptar, volver, error y notificación.
+- Navegación rápida estabilizada con pool limitado de cuatro voces y debounce mínimo.
+- Caché de audio v0.4.9 verificada por tamaño y SHA-256.
+- Fallback de portadas centralizado: portada, icono válido y logo genérico.
+- Rechazo de imágenes vacías, corruptas, transparentes, blancas o sin información.
+- Carga OnLoad sin bloquear archivos y actualización tras editar sin reiniciar.
+
+El motor estable de partidas y Google Drive no se ha modificado.

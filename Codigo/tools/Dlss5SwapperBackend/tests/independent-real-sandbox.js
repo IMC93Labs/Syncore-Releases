@@ -1,0 +1,32 @@
+'use strict';
+const fs=require('fs'),path=require('path'),assert=require('assert/strict');
+const provider=require('../payload'),{createEngine,hash}=require('../engine'),{writePe}=require('./pe');
+(async()=>{
+ const root=path.resolve(process.argv[2]),componentRoot=path.resolve(process.argv[3]),rawApi=process.argv[4],api=rawApi.replace(/^x86-/,''),bitness=rawApi.startsWith('x86-')?32:64;
+ const base=path.resolve(__dirname,'../../../artifacts/dlss5-independent-20261031');
+ assert.ok(root.startsWith(base+path.sep));assert.ok(componentRoot.startsWith(base+path.sep));assert.equal(fs.existsSync(root),false);
+ assert.ok(['dx11','dx11native','dx12','opengl','d3d9','vulkan','vulkannative'].includes(api));
+ assert.equal(fs.existsSync(path.join(componentRoot,'Swapper-2.2.9.exe')),false);
+ const data=await provider.ensurePayload(componentRoot,{gpuRows:[{name:'NVIDIA GeForce RTX 4070 Laptop GPU'}]});
+ assert.equal(data.release.source,'independent-components');assert.equal(data.release.family,'rtx40');
+ const gameDir=path.join(root,'Game'),exe=path.join(gameDir,'InertFixture.exe');
+ const [module,marker]=api.startsWith('vulkan')?['vulkan-1.dll','vkCreateInstance']:api==='dx12'?['d3d12.dll','D3D12CreateDevice']:api==='opengl'?['opengl32.dll','wglCreateContext']:api==='d3d9'?['d3d9.dll','Direct3DCreate9']:['d3d11.dll','D3D11CreateDevice'];
+ writePe(exe,{bitness,imports:[module],text:marker});fs.writeFileSync(path.join(gameDir,'nvngx_dlss.dll'),'inert original');
+ if(['dx11native','vulkannative'].includes(api))writePe(path.join(gameDir,'nvngx_dlss.dll'));
+ const original=provider.inventory(gameDir);
+ const reg=require('./vulkan-fixture').registry(path.join(root,'fake-registry.json'));
+ const engine=createEngine({registryRunner:reg.runner,vulkanDirectory:path.join(componentRoot,'ReShade-Vulkan'),assertSandbox:dir=>assert.equal(dir,gameDir),configuration:async(dir,analysis)=>{
+  const config=await provider.configuration(dir,analysis,{root:componentRoot,preparedPayload:data});config.installReShade=false;return config;
+ }}),args={gameDir};
+ const analysis=await engine('AnalyzeGame',args);assert.equal(analysis.productionPreparationAvailable,true);
+ const ready=await engine('PrepareGame',args);assert.equal(ready.valid,true);
+ const installed=await engine('GetInstalledRoute',args);assert.equal(installed.route,['dx12','dx11native','vulkannative'].includes(api)?'native':'feeder');
+ if(api==='dx11native')assert.equal(hash(path.join(gameDir,'dlss5-bridge.addon64')),require('../native-mirror').pin.sha256);
+ assert.equal(hash(path.join(gameDir,bitness===32?'host64':'','nvngx_dlssnr.dll')),'4b8d19bc3eff58a084f5eca7489c921501c203450169fb82ff4f649a4482ba05');
+ assert.equal((await engine('PrepareGame',args)).reused,true);
+ const restore=await engine('RestoreOriginals',args);assert.equal(restore.restored,true);if(api.startsWith('vulkan'))assert.equal(reg.read().size,0);
+ for(const [name,digest] of Object.entries(original))assert.equal(hash(path.join(gameDir,name)),digest);
+ for(const name of ['syncore-renodx-control.addon64','syncore-renodx-bridge.ini','renodx-dlss5.addon64','dlss5-feed.addon64','dlss5-bridge.addon64','dlss5-bridge.cfg','dxgi.dll','opengl32.dll','D3D9.dll'])assert.equal(fs.existsSync(path.join(gameDir,name)),false);
+ fs.writeFileSync(path.join(root,'result.json'),JSON.stringify({api,independent:true,sourceRevision:data.release.revision,ready,installed,restore,originalHashesVerified:true,gameExecuted:false,nrExecuted:false},null,2));
+ console.log(JSON.stringify({api,bitness,source:'independent-components',prepared:ready.valid,restored:restore.restored,originalHashesVerified:true,nrExecuted:false}));
+})().catch(e=>{console.error(e);process.exitCode=1;});

@@ -1,0 +1,12 @@
+GAME SYNC HUB v0.4.3 — SIMPLIFIED UX
+
+- Primer inicio humano en dos páginas, con Google Drive o configuración local posterior.
+- Escritorio simplificado a Biblioteca y Ajustes.
+- Asistente de tres pasos para añadir un juego y proteger su carpeta de partidas.
+- Copias y acciones integradas dentro de cada juego.
+- Modo Consola inicia siempre en Biblioteca, con carrusel compacto y sin rellenos ficticios.
+- Detección física XInput sin falsos positivos del fallback de joystick.
+- Navegación Home, End, Page Up y Page Down.
+- Motor local-first estable v0.3.17 preservado.
+
+No incluye búsquedas online de metadatos, carátulas ni IA.

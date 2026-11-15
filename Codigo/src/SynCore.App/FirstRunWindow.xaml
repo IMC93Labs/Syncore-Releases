@@ -1,0 +1,62 @@
+<Window x:Class="SynCore.App.FirstRunWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        Title="SYNCORE" Width="760" Height="480" MinWidth="620" MinHeight="420"
+        SizeToContent="Manual" WindowStartupLocation="CenterOwner" WindowStyle="None" ResizeMode="CanResize"
+        Background="{DynamicResource SynCore.Brush.Background}" Foreground="{DynamicResource SynCore.Brush.TextPrimary}"
+        Icon="/SynCore;component/Assets/Branding/SynCore/syncore-app.ico" Loaded="Window_Loaded" Closing="Window_Closing"
+        UseLayoutRounding="True" SnapsToDevicePixels="True">
+  <shell:WindowChrome.WindowChrome>
+    <shell:WindowChrome CaptionHeight="68" ResizeBorderThickness="7" CornerRadius="14" GlassFrameThickness="0" UseAeroCaptionButtons="False"/>
+  </shell:WindowChrome.WindowChrome>
+  <Grid>
+    <Border Padding="40,28" Background="{DynamicResource SynCore.Brush.Background}"
+            BorderBrush="{DynamicResource SynCore.Brush.Border}" BorderThickness="1" CornerRadius="14">
+      <Grid>
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <Grid Margin="0,0,0,12">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+          <Image x:Name="HeaderLogo" Source="/SynCore;component/Assets/Branding/avatar-tile-logo.png" Width="48" Height="48" Stretch="Uniform" Margin="0,0,13,0" RenderOptions.BitmapScalingMode="HighQuality"/>
+          <StackPanel Grid.Column="1" VerticalAlignment="Center">
+            <TextBlock Text="SYNCORE" FontSize="16" FontWeight="SemiBold"/>
+            <TextBlock x:Name="StepLabel" Text="Paso 1 de 2" FontSize="12" Foreground="{DynamicResource SynCore.Brush.TextSecondary}"/>
+          </StackPanel>
+          <Button x:Name="CloseWindowButton" Grid.Column="2" Content="×" Width="36" Height="34" Padding="0" FontSize="21"
+                  VerticalAlignment="Top" ToolTip="Cerrar" Click="CloseWindow_Click" Style="{StaticResource SynCore.Dialog.CloseButton}"
+                  shell:WindowChrome.IsHitTestVisibleInChrome="True"/>
+        </Grid>
+        <Grid Grid.Row="1">
+          <Grid x:Name="WelcomePage">
+            <StackPanel VerticalAlignment="Center" MaxWidth="610" HorizontalAlignment="Left">
+              <TextBlock Text="Tus partidas, siempre protegidas." FontSize="34" FontWeight="SemiBold" TextWrapping="Wrap" LineHeight="40"/>
+              <TextBlock Text="SYNCORE guarda copias verificadas de tus partidas y te avisa si encuentra versiones diferentes. Tú eliges cómo continuar."
+                         FontSize="17" LineHeight="25" TextWrapping="Wrap" Margin="0,16,0,0" Foreground="{DynamicResource SynCore.Brush.TextSecondary}"/>
+            </StackPanel>
+          </Grid>
+          <Grid x:Name="DrivePage" Visibility="Collapsed">
+            <StackPanel VerticalAlignment="Center" MaxWidth="620" HorizontalAlignment="Stretch">
+              <TextBlock x:Name="DriveTitle" Text="Tus partidas, también en Google Drive" FontSize="32" FontWeight="SemiBold" TextWrapping="Wrap" LineHeight="39"/>
+              <TextBlock x:Name="DriveIntro" Text="Conecta tu cuenta para recuperar tus juegos y mantener sus partidas disponibles."
+                         FontSize="16" LineHeight="24" TextWrapping="Wrap" Margin="0,14,0,0" Foreground="{DynamicResource SynCore.Brush.TextSecondary}"/>
+              <StackPanel Margin="0,24,0,0">
+                <TextBlock x:Name="DriveStatus" Text="Todavía no se ha conectado ninguna cuenta." TextWrapping="Wrap" FontSize="15" Foreground="{DynamicResource SynCore.Brush.TextSecondary}"/>
+                <ProgressBar x:Name="DriveProgress" Height="7" IsIndeterminate="True" Visibility="Collapsed" Margin="0,10,0,0"/>
+              </StackPanel>
+              <WrapPanel x:Name="DriveActions" Margin="0,18,0,0" HorizontalAlignment="Center">
+                <Button x:Name="ConnectButton" Content="Conectar con Google Drive" Click="Connect_Click" Style="{StaticResource PrimaryButtonStyle}" Width="220" MinHeight="44" Margin="0,4,6,4"/>
+                <Button x:Name="UseLocalButton" Content="Usar solo este equipo" Click="UseLocal_Click" Style="{StaticResource SecondaryButtonStyle}" Width="220" MinHeight="44" Margin="6,4,0,4"/>
+                <Button x:Name="CancelConnectButton" Content="Cancelar" Click="CancelConnect_Click" Visibility="Collapsed" Style="{StaticResource SecondaryButtonStyle}" MinWidth="120" MinHeight="44"/>
+                <Button x:Name="ReviewButton" Content="Revisar detalles" Click="Review_Click" Visibility="Collapsed" Style="{StaticResource SecondaryButtonStyle}" MinWidth="150" MinHeight="44"/>
+              </WrapPanel>
+            </StackPanel>
+          </Grid>
+        </Grid>
+        <Grid x:Name="FooterActions" Grid.Row="2" Margin="0,16,0,0">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+          <Button x:Name="BackButton" Content="Atrás" Click="Back_Click" Visibility="Collapsed" Style="{StaticResource SecondaryButtonStyle}" MinWidth="110"/>
+          <Button x:Name="NextButton" Grid.Column="1" Content="Continuar" Click="Next_Click" Style="{StaticResource PrimaryButtonStyle}" MinWidth="130"/>
+        </Grid>
+      </Grid>
+    </Border>
+  </Grid>
+</Window>

@@ -1,0 +1,11 @@
+{
+  "SchemaVersion": 1,
+  "AppId": "{8B37C3E4-0A92-4D3A-AE8D-8DA8DC0BB127}",
+  "Version": "2.2.9",
+  "Channel": "stable",
+  "MinimumUpdaterVersion": "1.1.0",
+  "DotnetSdk": "10.0.403",
+  "ControllerDotnetSdk": "10.0.403",
+  "HidMaestroSdkSha256": "95C6D3EC0D41CD7B3ADDA80DA3FFBCD19C9466CC50E08A973C7745A16C7E0BDE",
+  "HidHideSetupSha256": "F4BBBCB82E6258641B887C74BC81C4C5F66E4AA811808DFC304347687B7605F6"
+}

@@ -1,0 +1,12 @@
+Game Sync Hub v0.4.2 — Modo Consola Premium
+
+- Interfaz fullscreen limpia, sin menú lateral y con composición de launcher moderno.
+- Carrusel horizontal de juegos, foco reforzado y fondo dinámico.
+- Panel profesional con título, categoría, descripción, tiempo, última sesión, sincronización y acciones.
+- Tres fondos originales: Luz Aurora, Circuito carmesí y Horizonte esmeralda.
+- Una única ambientación integrada: Pulso Aurora. Admite música propia y silencio.
+- Entrada automática al conectar un mando y retorno al escritorio al desconectarlo.
+- Indicador de batería XInput y detección HID de respaldo.
+- Motor estable v0.3.17 conservado sin cambios funcionales.
+
+Pendiente manual: revisión visual/sonora en televisor y prueba con mando Bluetooth físico.

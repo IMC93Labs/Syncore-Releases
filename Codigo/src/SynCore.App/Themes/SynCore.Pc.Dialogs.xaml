@@ -1,0 +1,19 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <ResourceDictionary.MergedDictionaries><ResourceDictionary Source="SynCore.Pc.xaml"/></ResourceDictionary.MergedDictionaries>
+  <!-- Window-local aliases: legacy desktop forms share PC colors without changing Console resources. -->
+  <SolidColorBrush x:Key="SynCore.Brush.Accent" Color="#BBFA18"/><SolidColorBrush x:Key="SynCore.Brush.Primary" Color="#BBFA18"/><SolidColorBrush x:Key="SynCore.Brush.AccentForeground" Color="#071008"/>
+  <SolidColorBrush x:Key="SynCore.Brush.PrimaryHover" Color="#D1FF53"/><SolidColorBrush x:Key="SynCore.Brush.PrimaryPressed" Color="#96CC16"/><SolidColorBrush x:Key="SynCore.Brush.Focus" Color="#00E5EB"/>
+  <SolidColorBrush x:Key="BackgroundPrimaryBrush" Color="#030D12"/><SolidColorBrush x:Key="BackgroundSecondaryBrush" Color="#07131D"/><SolidColorBrush x:Key="SurfacePrimaryBrush" Color="#081721"/><SolidColorBrush x:Key="SurfaceElevatedBrush" Color="#102632"/>
+  <SolidColorBrush x:Key="BrandCyanBrush" Color="#BBFA18"/><SolidColorBrush x:Key="BorderAccentBrush" Color="#BBFA18"/><SolidColorBrush x:Key="BorderDefaultBrush" Color="#25404E"/>
+  <SolidColorBrush x:Key="HoverBrush" Color="#16312D"/><SolidColorBrush x:Key="PressedBrush" Color="#1C4034"/><SolidColorBrush x:Key="SelectedBrush" Color="#0B252A"/>
+  <SolidColorBrush x:Key="PrimaryActionBrush" Color="#BBFA18"/><SolidColorBrush x:Key="AccentBrush" Color="#BBFA18"/>
+  <Style TargetType="Button" BasedOn="{StaticResource SynCore.Button.Secondary}"/>
+  <Style x:Key="Pc.DialogPrimary" TargetType="Button" BasedOn="{StaticResource SynCore.Button.Primary}"><Setter Property="ContentTemplate"><Setter.Value><DataTemplate><TextBlock Text="{Binding}" Foreground="{DynamicResource SynCore.Brush.AccentForeground}" VerticalAlignment="Center" HorizontalAlignment="Center"/></DataTemplate></Setter.Value></Setter></Style>
+  <Style x:Key="PrimaryButtonStyle" TargetType="Button" BasedOn="{StaticResource Pc.DialogPrimary}"/>
+  <Style x:Key="SecondaryButtonStyle" TargetType="Button" BasedOn="{StaticResource SynCore.Button.Secondary}"/>
+  <Style x:Key="DangerButtonStyle" TargetType="Button" BasedOn="{StaticResource SynCore.Button.Danger}"/>
+  <Style x:Key="Pc.DialogTextBox" TargetType="TextBox" BasedOn="{StaticResource Pc.Search}"><Setter Property="MinWidth" Value="0"/><Setter Property="Padding" Value="10,3"/></Style>
+  <Style TargetType="TextBox" BasedOn="{StaticResource Pc.DialogTextBox}"/>
+  <Style TargetType="ComboBox" BasedOn="{StaticResource SynCore.Input.ComboBox}"/>
+  <Style TargetType="CheckBox" BasedOn="{StaticResource SynCore.Toggle.CheckBox}"/>
+</ResourceDictionary>

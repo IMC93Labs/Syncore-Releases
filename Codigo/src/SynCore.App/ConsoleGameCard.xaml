@@ -1,0 +1,25 @@
+<UserControl x:Class="SynCore.App.ConsoleGameCard"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Width="176" Height="264" IsHitTestVisible="False">
+  <Grid x:Name="ArtworkClip" SnapsToDevicePixels="True">
+    <Grid.Clip><RectangleGeometry Rect="0,0,176,264" RadiusX="10" RadiusY="10"/></Grid.Clip>
+        <Rectangle Fill="{DynamicResource ConsoleVisualSurfaceStrongBrush}"/>
+        <Image Source="{Binding ImagePath,Converter={StaticResource FileImageSource}}" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality">
+          <Image.Style><Style TargetType="Image"><Setter Property="Visibility" Value="Visible"/><Style.Triggers><DataTrigger Binding="{Binding HasImage}" Value="False"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></Image.Style>
+        </Image>
+        <Grid>
+          <Grid.Style><Style TargetType="Grid"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding IsPlaceholder}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></Grid.Style>
+          <Rectangle Fill="{DynamicResource ConsoleVisualSurfaceStrongBrush}"/>
+          <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+            <Path Data="{StaticResource IconAdd}" Width="62" Height="62" Stretch="Uniform" Stroke="{DynamicResource ConsoleVisualFocusBrush}" StrokeThickness="2.2" Margin="0,0,0,18">
+              <Path.Style><Style TargetType="Path"><Setter Property="Opacity" Value=".25"/><Style.Triggers><DataTrigger Binding="{Binding IsAdd}" Value="True"><Setter Property="Opacity" Value="1"/></DataTrigger></Style.Triggers></Style></Path.Style>
+            </Path>
+            <TextBlock Text="{Binding Name}" FontSize="{DynamicResource ConsoleFontBody}" Foreground="{DynamicResource ConsoleVisualTextPrimaryBrush}" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="150"/>
+          </StackPanel>
+        </Grid>
+        <Rectangle VerticalAlignment="Bottom" Height="112"><Rectangle.Fill><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#00131617"/><GradientStop Color="#FA0B0D0E" Offset="1"/></LinearGradientBrush></Rectangle.Fill></Rectangle>
+        <Border x:Name="CoverTitle" Visibility="{Binding DataContext.Preferences.ShowGameTitle,RelativeSource={RelativeSource AncestorType=ListBox},Converter={StaticResource Visible}}" VerticalAlignment="Bottom" Margin="10,0,10,9" Padding="2,5" Background="Transparent"><TextBlock Text="{Binding Name}" FontSize="{DynamicResource ConsoleFontBody}" FontWeight="SemiBold" TextTrimming="WordEllipsis" TextWrapping="Wrap" MaxHeight="44" LineHeight="22" TextAlignment="Center" ToolTip="{Binding Name}"/></Border>
+        <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="8" Padding="8,4" CornerRadius="{DynamicResource ConsoleRadiusPill}" Background="{DynamicResource ConsoleVisualSurfaceStrongBrush}" BorderBrush="{DynamicResource ConsoleVisualBorderBrush}" BorderThickness="{DynamicResource ConsoleBorderThin}" Visibility="{Binding IsHidden,Converter={StaticResource Visible}}"><TextBlock Text="Oculto" FontSize="{DynamicResource ConsoleFontMetadata}" FontWeight="SemiBold" Foreground="{DynamicResource ConsoleVisualTextSecondaryBrush}"/></Border>
+  </Grid>
+</UserControl>

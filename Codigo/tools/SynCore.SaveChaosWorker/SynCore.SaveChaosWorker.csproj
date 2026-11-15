@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><AssemblyName>SynCore.SaveChaosWorker</AssemblyName><RootNamespace>SynCore.SaveChaosWorker</RootNamespace></PropertyGroup>
+  <ItemGroup><ProjectReference Include="..\..\src\SynCore.Core\SynCore.Core.csproj" /><ProjectReference Include="..\..\src\SynCore.Infrastructure\SynCore.Infrastructure.csproj" /></ItemGroup>
+</Project>

@@ -1,0 +1,13 @@
+GAME SYNC HUB v0.4.4 - CONSOLA NAVEGABLE
+
+- Navegación completa por teclado y mando entre biblioteca, acciones, barra superior y ajustes.
+- Carrusel más limpio, con selección ampliada, fondo dinámico y panel compacto de información.
+- Barra superior con estado real del dispositivo, batería cuando está disponible, reloj y ajustes.
+- Música ambiental seleccionable, sonidos de interfaz y controles independientes de volumen.
+- Preferencias ampliadas de sonido, pantalla, fondo, logotipo y desenfoque.
+- Salida inmediata al modo escritorio con Escape o al desconectar el mando.
+- Motor de partidas preservado y validado con 318 pruebas y el validador de estabilidad.
+
+Comprobaciones manuales pendientes:
+- Recorrido final con un mando físico.
+- Validación de la cuenta real de Google Drive desde la sesión interactiva del usuario.

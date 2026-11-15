@@ -1,0 +1,8 @@
+GAME SYNC HUB v0.4.17
+
+- Batería y porcentaje pequeños colocados a la derecha de la hora.
+- Sonidos actuales conservados sin modificar sus muestras.
+- Ganancia reducida para evitar saturación.
+- Búfer de reproducción ampliado para evitar chasquidos y distorsión.
+
+El motor estable de partidas no se ha modificado.

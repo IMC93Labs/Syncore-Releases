@@ -1,0 +1,10 @@
+GAME SYNC HUB v0.4.13
+
+- Menús de acciones y menú rápido con foco exclusivo y control completo por teclado o mando.
+- Volver desde las acciones usa el sonido común de retroceso.
+- Al terminar un juego se restaura siempre la biblioteca del modo consola.
+- Al desconectar el mando, la interfaz vuelve al modo PC y queda oculta en la bandeja.
+- Hora ampliada y barra superior con batería y ajustes recolocados.
+- Información del juego y descripción flotantes, sin cajas ni estado redundante.
+
+El motor estable de partidas no se ha modificado.

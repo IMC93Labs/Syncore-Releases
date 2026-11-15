@@ -1,0 +1,9 @@
+{
+  "Release": "v1.1.0-rc13",
+  "Version": "1.1.0",
+  "Channel": "rc",
+  "DotnetSdk": "8.0.424",
+  "BrokerSourceCommit": "5a904a11fd0ec05eb2f95becfaac638e271a1d5e",
+  "BrokerInventorySha256": "747224D5213F281B576890341F4E71ED28F5CDDCD4FAED2B8356D52A560B3FDC",
+  "ExcludedUntracked": ["Codigo/docs/RC7_FULL_APP_AUDIT.md"]
+}

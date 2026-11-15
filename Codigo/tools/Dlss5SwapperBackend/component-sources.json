@@ -1,0 +1,261 @@
+{
+  "version": 1,
+  "sources": [
+    {
+      "id": "nr",
+      "url": "https://github.com/RankFTW/rhi-repo/releases/download/dlssnr-310.8.0-RTX40/nvngx_dlssnr_310.8.0-RTX40.zip",
+      "sha256": "46124cfaef532ad5f6da07494772ea8c1b3e719f934e254385697f38d1289e3f",
+      "files": [
+        {
+          "entry": "nvngx_dlssnr.dll",
+          "target": "streamline/nvngx_dlssnr.dll",
+          "sha256": "4b8d19bc3eff58a084f5eca7489c921501c203450169fb82ff4f649a4482ba05"
+        }
+      ],
+      "family": "rtx40"
+    },
+    {
+      "id": "nr",
+      "family": "rtx50",
+      "url": "https://github.com/RankFTW/rhi-repo/releases/download/dlssnr-310.8.0/nvngx_dlssnr_310.8.0.zip",
+      "sha256": "388c0a7912e15ec911b9c9e11a692142b11fe387ddf2b637d8c358138fffb3ac",
+      "files": [
+        {
+          "entry": "nvngx_dlssnr.dll",
+          "target": "streamline/nvngx_dlssnr.dll",
+          "sha256": "e16bcf15e16e13f527491cdf7845b2fe6521a738d8f7c9c721866a8496e1fc8e"
+        }
+      ]
+    },
+    {
+      "id": "dlss",
+      "url": "https://github.com/RankFTW/rhi-repo/releases/download/dlss-310.9.1/nvngx_dlss_310.9.1.zip",
+      "sha256": "aaba83b288bd145c3808e8d7a0ba03cc8c8676d18ad984b1bfa6563046a3ba37",
+      "files": [
+        {
+          "entry": "nvngx_dlss.dll",
+          "target": "streamline/nvngx_dlss.dll",
+          "sha256": "3975567b8943c53acce397f2b72380092f84f162d00b0d2c7d08a1025c563983"
+        }
+      ]
+    },
+    {
+      "id": "consumer",
+      "url": "https://github.com/RankFTW/rhi-repo/releases/download/renodx-dlss5-6.5.3/renodx-dlss5_6.5.3.zip",
+      "sha256": "553b1619b9e5ddfbcb4ebc7f2f3bffff9256a48a25b988f4817f5c63f4caa1de",
+      "files": [
+        {
+          "entry": "renodx-dlss5.addon64",
+          "target": "feeder/host64/renodx-dlss5.addon64",
+          "sha256": "342341f669f1d64e0c70c8593a07a2fab5075e073dfae97c331c9a6776260a0a"
+        }
+      ]
+    },
+    {
+      "id": "feeder",
+      "url": "https://github.com/jlrouzies-fr/DLSS5-Feeder/releases/download/v1.17.0/DLSS5-Feeder-1.17.0.zip",
+      "sha256": "11a96b36ae89ef75b3cff0e03849db35591143fe4df171986502905809469e12",
+      "files": [
+        {
+          "entry": "dlss5-feed-host64.exe",
+          "target": "feeder/dlss5-feed-host64.exe",
+          "sha256": "c835754277a0590780d846443f314a83a30e2d2815ee0b2f7c18f1a24f252936"
+        },
+        {
+          "entry": "dlss5-feed.addon32",
+          "target": "feeder/dlss5-feed.addon32",
+          "sha256": "bfe24218be719cf5b91d829283953432907922333280931b755d83ac793fd8b2"
+        },
+        {
+          "entry": "dlss5-feed.addon64",
+          "target": "feeder/dlss5-feed.addon64",
+          "sha256": "6854d012eac307021cd31c978bafd42f1e22c5b7b2922c80e0a0010d428a3fd7"
+        },
+        {
+          "entry": "layer-x64/run-with-feed-layer.bat",
+          "target": "feeder/layer-x64/run-with-feed-layer.bat",
+          "sha256": "bc9aa7964742e23653556be978f540f503f3cef928b6de7a38f77c570bb764f9"
+        },
+        {
+          "entry": "layer-x64/VkLayer_feed_vk.dll",
+          "target": "feeder/layer-x64/VkLayer_feed_vk.dll",
+          "sha256": "ed5978fff1ac1b2c85aed7b1ffe2c7668e2be71f5a8cff86b4327bfa1d959a28"
+        },
+        {
+          "entry": "layer-x64/VkLayer_feed_vk.json",
+          "target": "feeder/layer-x64/VkLayer_feed_vk.json",
+          "sha256": "c15967b3f8847a145e21058a1e57e92c595ee17fc5dd23ab3278b0148ad6e9d1"
+        },
+        {
+          "entry": "layer-x86/run-with-feed-layer32.bat",
+          "target": "feeder/layer-x86/run-with-feed-layer32.bat",
+          "sha256": "75d4584ad01619402a10e0d8342b114613057a1d3b0ac8dbe9280b740090c3e8"
+        },
+        {
+          "entry": "layer-x86/VkLayer_feed_vk32.dll",
+          "target": "feeder/layer-x86/VkLayer_feed_vk32.dll",
+          "sha256": "cbb3039e13ce1a851c00bba24a93586ea8d9731dad3fcf426f412cc764a61860"
+        },
+        {
+          "entry": "layer-x86/VkLayer_feed_vk32.json",
+          "target": "feeder/layer-x86/VkLayer_feed_vk32.json",
+          "sha256": "28f8174eb8fed02266bafa6910eab07922ec6d2bdb33110699c586f74b254921"
+        },
+        {
+          "entry": "DLSS5_Feed.fx",
+          "target": "feeder/reshade-shaders/Shaders/DLSS5_Feed.fx",
+          "sha256": "c4ba1610df8e1593faa7c203d6d0517058d3a8ecf2dfda18ca67849844391456"
+        }
+      ]
+    },
+    {
+      "id": "reshade",
+      "url": "https://reshade.me/downloads/ReShade_Setup_6.8.0_Addon.exe",
+      "sha256": "afe4c8f13048306307983b8b3d41d5bf00a86820440b0e57dea10950e1176445",
+      "files": [
+        {
+          "entry": "ReShade32.dll",
+          "target": "reshade-vulkan/ReShade32.dll",
+          "sha256": "da430e0a9c6eecefa0d1b27d05e16c426fb5d04e808b194d914eaac4b31bc0f8"
+        },
+        {
+          "entry": "ReShade32.json",
+          "target": "reshade-vulkan/ReShade32.json",
+          "sha256": "dbfdbadb8c64b398b2f8bf30469841ab8c35e10c9da40ba69b966559d5fa15f6"
+        },
+        {
+          "entry": "ReShade64.dll",
+          "target": "reshade-vulkan/ReShade64.dll",
+          "sha256": "0cee63f9c9f13f3ac909c5b4903f4dbb4b719a7ab3b4f13b0deaf83c814b94f7"
+        },
+        {
+          "entry": "ReShade64.json",
+          "target": "reshade-vulkan/ReShade64.json",
+          "sha256": "aa21713718843e531da396e2bfc80772c9cb3c369d6c30b836be6b0ae812d503"
+        }
+      ]
+    }
+  ],
+  "support": [
+    {
+      "url": "https://raw.githubusercontent.com/vortigern11/vort_Shaders/b410b9f0c0fbb83c8cb42164aaf1655fab386f4a/Shaders/Includes/vort_ACES.fxh",
+      "sha256": "967cb4914457f18cc91e8844e6f7ccef0b353e4091e38f9c8667d36d45309b61",
+      "target": "feeder/reshade-shaders/Shaders/Includes/vort_ACES.fxh"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/vortigern11/vort_Shaders/b410b9f0c0fbb83c8cb42164aaf1655fab386f4a/Shaders/Includes/vort_Bloom.fxh",
+      "sha256": "a3ab7942b73c61dcabe9b83ae42dafe65956c7a60d627aea27ede48a7cfb3c04",
+      "target": "feeder/reshade-shaders/Shaders/Includes/vort_Bloom.fxh"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/vortigern11/vort_Shaders/b410b9f0c0fbb83c8cb42164aaf1655fab386f4a/Shaders/Includes/vort_BlueNoise.fxh",
+      "sha256": "a1eca01ddc6bdfef2b0c52601d297c59d7dabd71039d1489b7092532407cb455",
+      "target": "feeder/reshade-shaders/Shaders/Includes/vort_BlueNoise.fxh"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/vortigern11/vort_Shaders/b410b9f0c0fbb83c8cb42164aaf1655fab386f4a/Shaders/Includes/vort_ColorChanges.fxh",
+      "sha256": "0cbd91dff9aa5ab615a206f56ba760378810a5540d4f2928e35138c7980b1538",
+      "target": "feeder/reshade-shaders/Shaders/Includes/vort_ColorChanges.fxh"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/vortigern11/vort_Shaders/b410b9f0c0fbb83c8cb42164aaf1655fab386f4a/Shaders/Includes/vort_ColorTex.fxh",
+      "sha256": "f5eef2db313c73b0419503295731c03bc4365fe1ed219f4afa618707b59e8d6c",
+      "target": "feeder/reshade-shaders/Shaders/Includes/vort_ColorTex.fxh"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/vortigern11/vort_Shaders/b410b9f0c0fbb83c8cb42164aaf1655fab386f4a/Shaders/Includes/vort_Defs.fxh",
+      "sha256": "a00e99ece8b07899a7918a5248a2d603fd7f98882c795e3d31b9470cfe70a61c",
+      "target": "feeder/reshade-shaders/Shaders/Includes/vort_Defs.fxh"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/vortigern11/vort_Shaders/b410b9f0c0fbb83c8cb42164aaf1655fab386f4a/Shaders/Includes/vort_Depth.fxh",
+      "sha256": "92d4f0a93b3945452c861e580117bb875bb594157694b3c8741790eaf3826205",
+      "target": "feeder/reshade-shaders/Shaders/Includes/vort_Depth.fxh"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/vortigern11/vort_Shaders/b410b9f0c0fbb83c8cb42164aaf1655fab386f4a/Shaders/Includes/vort_Filters.fxh",
+      "sha256": "8d98a78f2fd7fe91f34bf4044d81094bd40fbb2c7b8f520ef66c5043f720f98d",
+      "target": "feeder/reshade-shaders/Shaders/Includes/vort_Filters.fxh"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/vortigern11/vort_Shaders/b410b9f0c0fbb83c8cb42164aaf1655fab386f4a/Shaders/Includes/vort_HDRTex.fxh",
+      "sha256": "5d3d002a6d4d0fc6e67dcdd4a68497163268fbb590c7477220dac8f1293f916e",
+      "target": "feeder/reshade-shaders/Shaders/Includes/vort_HDRTex.fxh"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/vortigern11/vort_Shaders/b410b9f0c0fbb83c8cb42164aaf1655fab386f4a/Shaders/Includes/vort_MotionBlur.fxh",
+      "sha256": "67edbc5db1645d3c10c08375eb0bec0911c59c4fc1d3dde2d3e9c46a292ea35b",
+      "target": "feeder/reshade-shaders/Shaders/Includes/vort_MotionBlur.fxh"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/vortigern11/vort_Shaders/b410b9f0c0fbb83c8cb42164aaf1655fab386f4a/Shaders/Includes/vort_MotionBlur_Cheap.fxh",
+      "sha256": "0837c8151a50ef57c77bab7a3b14dd4c3b92354e4021ee37f54eb47f3f5589c7",
+      "target": "feeder/reshade-shaders/Shaders/Includes/vort_MotionBlur_Cheap.fxh"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/vortigern11/vort_Shaders/b410b9f0c0fbb83c8cb42164aaf1655fab386f4a/Shaders/Includes/vort_MotionUtils.fxh",
+      "sha256": "2d353b23cea6961ca40308a6aebf1e56d509485a728399d5f6b36427b7023027",
+      "target": "feeder/reshade-shaders/Shaders/Includes/vort_MotionUtils.fxh"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/vortigern11/vort_Shaders/b410b9f0c0fbb83c8cb42164aaf1655fab386f4a/Shaders/Includes/vort_MotionVectors.fxh",
+      "sha256": "22d5c8f8a5f2cccee0ddde994ba04a7bc5379c54b1b3e9c7cf7d46f1f8ead87d",
+      "target": "feeder/reshade-shaders/Shaders/Includes/vort_MotionVectors.fxh"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/vortigern11/vort_Shaders/b410b9f0c0fbb83c8cb42164aaf1655fab386f4a/Shaders/Includes/vort_Motion_UI.fxh",
+      "sha256": "29783705b01d7b83a408d29a9d4b72c5a90012a91fb05ebdf1166ba9e9aeac2b",
+      "target": "feeder/reshade-shaders/Shaders/Includes/vort_Motion_UI.fxh"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/vortigern11/vort_Shaders/b410b9f0c0fbb83c8cb42164aaf1655fab386f4a/Shaders/Includes/vort_OKColors.fxh",
+      "sha256": "5a0a8468e97eaa9e8e018246e12002a86e3fb0c7a9cb97a3bc38390fc3f854e2",
+      "target": "feeder/reshade-shaders/Shaders/Includes/vort_OKColors.fxh"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/vortigern11/vort_Shaders/b410b9f0c0fbb83c8cb42164aaf1655fab386f4a/Shaders/Includes/vort_Static_UI.fxh",
+      "sha256": "ccd75ef28359b5324cf479fe568fbad7586ac203f6b1921f1b6fae48ae19bef2",
+      "target": "feeder/reshade-shaders/Shaders/Includes/vort_Static_UI.fxh"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/vortigern11/vort_Shaders/b410b9f0c0fbb83c8cb42164aaf1655fab386f4a/Shaders/Includes/vort_TAA.fxh",
+      "sha256": "9b5c701fdacb37f15e565ca1aa3a861e4df3f55db493cd6589d509927ed08ede",
+      "target": "feeder/reshade-shaders/Shaders/Includes/vort_TAA.fxh"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/vortigern11/vort_Shaders/b410b9f0c0fbb83c8cb42164aaf1655fab386f4a/Shaders/Includes/vort_Tonemap.fxh",
+      "sha256": "9413eef6190303e920356310bc3aa2a270c052a1bcfde44f024f0a8986095f30",
+      "target": "feeder/reshade-shaders/Shaders/Includes/vort_Tonemap.fxh"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/crosire/reshade-shaders/fd0022170615ce0d8162d219bff07232fa6dd84f/Shaders/ReShade.fxh",
+      "sha256": "6dabfbbaf968c3871905d2ea17f96572ff7b1cec01310b5d0e5252b66b30174f",
+      "target": "feeder/reshade-shaders/Shaders/ReShade.fxh"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/crosire/reshade-shaders/fd0022170615ce0d8162d219bff07232fa6dd84f/Shaders/ReShadeUI.fxh",
+      "sha256": "78adf672df47460297eb9fe6dd238d2aafa24510b52b84feb1a745dff70eb901",
+      "target": "feeder/reshade-shaders/Shaders/ReShadeUI.fxh"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/vortigern11/vort_Shaders/b410b9f0c0fbb83c8cb42164aaf1655fab386f4a/Shaders/vort_Motion.fx",
+      "sha256": "71ef3086ccf86792f5a333346eebb7b857434583712d3a51b9998db99e562edc",
+      "target": "feeder/reshade-shaders/Shaders/vort_Motion.fx"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/vortigern11/vort_Shaders/b410b9f0c0fbb83c8cb42164aaf1655fab386f4a/Textures/vort_BlueNoise.png",
+      "sha256": "050d26db9283fbaece3b6883e300d22403631d83a12a5f2f79dc8b789b860305",
+      "target": "feeder/reshade-shaders/Textures/vort_BlueNoise.png"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/vortigern11/vort_Shaders/b410b9f0c0fbb83c8cb42164aaf1655fab386f4a/Textures/vort_MLUT.png",
+      "sha256": "acb25ed926e7e847aeb0ef521745287d4ddda3c7f22e472ee42d61bb3064bbd7",
+      "target": "feeder/reshade-shaders/Textures/vort_MLUT.png"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/vortigern11/vort_Shaders/b410b9f0c0fbb83c8cb42164aaf1655fab386f4a/LICENSE",
+      "sha256": "800bacb0f9db4df8203f0dad1f99947109a44f4097380807e0483bd62dee0d41",
+      "target": "feeder/licenses/VORT-LICENSE.txt"
+    }
+  ]
+}

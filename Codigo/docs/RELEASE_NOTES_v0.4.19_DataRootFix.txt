@@ -1,0 +1,10 @@
+GAME SYNC HUB v0.4.19 — DATA ROOT FIX
+
+- --data-root se analiza antes de instancia única, servicios, SQLite, MachineId y OAuth.
+- El perfil indicado es la raíz efectiva de todo el estado local y se valida con lectura/escritura.
+- Un perfil vacío inicia onboarding sin juegos, sesiones ni credenciales heredadas.
+- MachineId, mutex y pipe quedan separados por la ruta normalizada del perfil.
+- Ajustes muestra raíz, tipo, SQLite, logs y MachineId efectivos.
+- Audio y diagnóstico de carátulas utilizan el servicio central de rutas.
+- La recuperación remota y el motor estable de v0.4.18 no cambian.
+

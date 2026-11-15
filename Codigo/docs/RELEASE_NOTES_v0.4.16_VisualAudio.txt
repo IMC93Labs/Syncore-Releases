@@ -1,0 +1,9 @@
+GAME SYNC HUB v0.4.16
+
+- Logotipo superior de consola sustituido por una identidad horizontal integrada y sin subtítulo.
+- Logotipo principal e imágenes de los juegos ajustados completos, sin recortes.
+- Última vez y Tiempo jugado alineados con Jugar y Más acciones.
+- Batería compacta, sin contenedor, situada bajo la esquina derecha del reloj.
+- Timbre anterior de navegación restaurado con protección contra solapamiento y saturación.
+
+El motor estable de partidas no se ha modificado.

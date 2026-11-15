@@ -1,0 +1,11 @@
+GAME SYNC HUB v0.4.12 — TOPBAR, FALLBACK Y AUDIO UX
+
+- Hora ampliada y alineada al extremo derecho.
+- Batería acercada a la hora y separación reforzada respecto a Ajustes.
+- Engranaje con borde fijo: el foco ya no altera ni recorta su contenido.
+- Los iconos genéricos de Windows se descartan en favor del fallback Game Sync Hub.
+- Sonidos originales renovados para mover, aceptar y volver.
+- Pool de seis voces y control de repetición conservados para entradas rápidas.
+
+No se incluyen ni copian sonidos oficiales o archivos propietarios de otras consolas.
+El motor estable de saves, Drive, snapshots, conflictos, restauración y junctions no se ha modificado.

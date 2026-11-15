@@ -1,0 +1,105 @@
+<Window x:Class="SynCore.App.ConsoleShellWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:SynCore.App"
+        Title="{Binding WindowTitle}" Icon="/SynCore;component/Assets/Branding/SynCore/syncore-app.ico" WindowStyle="None" ResizeMode="NoResize"
+        Background="{DynamicResource ConsoleVisualBackgroundBrush}" Foreground="{DynamicResource ConsoleVisualTextPrimaryBrush}"
+        PreviewKeyDown="Window_PreviewKeyDown" PreviewGotKeyboardFocus="Window_PreviewGotKeyboardFocus" Loaded="Window_Loaded" Closed="Window_Closed" Deactivated="Window_Deactivated"
+        PreviewMouseMove="Window_PreviewMouseMove" PreviewMouseDown="Window_PreviewMouseDown" PreviewMouseWheel="Window_PreviewMouseWheel">
+  <Grid>
+    <Grid.Resources><Style TargetType="ScrollBar" BasedOn="{StaticResource ConsoleScrollBar}"/></Grid.Resources>
+    <local:ConsoleShellView x:Name="ShellView"/>
+    <Grid x:Name="ControllerPairingOverlay" Panel.ZIndex="150" Visibility="Collapsed" Background="{DynamicResource ConsoleVisualOverlayBrush}" Focusable="True" KeyboardNavigation.TabNavigation="Cycle">
+      <Border MaxWidth="780" MaxHeight="620" Margin="32" HorizontalAlignment="Center" VerticalAlignment="Center" Style="{StaticResource SynCore.Console.Overlay}" Padding="34">
+        <Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+          <TextBlock Text="{Binding Title}" FontSize="{DynamicResource ConsoleFontTitle}" FontWeight="Bold"/>
+          <StackPanel Grid.Row="1" Margin="0,20,0,18"><ProgressBar IsIndeterminate="True" Height="5" Visibility="{Binding IsSearching,Converter={StaticResource Visible}}"/><TextBlock Text="{Binding Status}" FontSize="{DynamicResource ConsoleFontBody}" TextWrapping="Wrap" Margin="0,14,0,0" Foreground="{DynamicResource ConsoleVisualTextSecondaryBrush}"/></StackPanel>
+          <ListBox x:Name="PairingDeviceList" Grid.Row="2" Margin="5" MaxHeight="230" ItemsSource="{Binding Devices}" SelectedItem="{Binding SelectedDevice,Mode=TwoWay}" Visibility="{Binding ShowDevices,Converter={StaticResource Visible}}" Background="Transparent" BorderThickness="0" ItemContainerStyle="{StaticResource SynCore.Console.ContentItem}" ScrollViewer.VerticalScrollBarVisibility="Auto"><ListBox.ItemTemplate><DataTemplate><StackPanel><TextBlock Text="{Binding Name}" FontSize="{DynamicResource ConsoleFontBody}" FontWeight="SemiBold"/><TextBlock Text="{Binding Transport}" FontSize="{DynamicResource ConsoleFontMetadata}" Foreground="{DynamicResource ConsoleVisualTextSecondaryBrush}" Margin="0,4,0,0"/></StackPanel></DataTemplate></ListBox.ItemTemplate></ListBox>
+          <StackPanel Grid.Row="3" Orientation="Horizontal" Margin="0,20,0,0"><Button x:Name="PairingPairButton" Content="EMPAREJAR" Style="{StaticResource ConsolePrimaryButton}" IsEnabled="{Binding CanPair}" Visibility="{Binding ShowDevices,Converter={StaticResource Visible}}" Click="PairingPair_Click"/><Button x:Name="PairingRetryButton" Content="REINTENTAR" Style="{StaticResource ConsoleSecondaryButton}" Visibility="{Binding CanRetry,Converter={StaticResource Visible}}" Margin="14,0,0,0" Click="PairingRetry_Click"/><Button x:Name="PairingCancelButton" Content="{Binding CloseLabel}" Style="{StaticResource ConsoleSecondaryButton}" Margin="14,0,0,0" Click="PairingCancel_Click"/></StackPanel>
+        </Grid>
+      </Border>
+    </Grid>
+    <Grid x:Name="HomeControlCenterOverlay" Panel.ZIndex="140" Visibility="Collapsed" Background="{DynamicResource ConsoleVisualOverlayBrush}" Focusable="True">
+      <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+        <local:ControlCenterView x:Name="HomeControlCenterView"/>
+        <TextBlock Text="Atrás · Volver a Inicio" Style="{StaticResource ConsoleInputHelpText}" HorizontalAlignment="Center" Margin="0,16,0,0"/>
+      </StackPanel>
+    </Grid>
+    <local:ConsoleGameEditorOverlay x:Name="ConsoleEditor" Panel.ZIndex="130"/>
+    <Border x:Name="TransferCenterSurface" Panel.ZIndex="80" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,34,92" Width="410" Padding="18,13" Style="{StaticResource SynCore.Console.ProgressSurface}" Visibility="{Binding DataContext.IsTransferCenterVisible,ElementName=ShellView,Converter={StaticResource Visible}}">
+      <StackPanel DataContext="{Binding DataContext,ElementName=ShellView}">
+        <TextBlock x:Name="TransferCenterTitle" Text="SYNCORE · Transferencias" Foreground="{DynamicResource ConsoleVisualTextSecondaryBrush}" FontSize="20" FontWeight="Bold" TextWrapping="Wrap"/>
+        <TextBlock Text="{Binding TransferCenterGame}" FontSize="18" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,5,0,0"/>
+        <TextBlock Text="{Binding TransferCenterStatus}" Foreground="{DynamicResource ConsoleVisualTextPrimaryBrush}" FontSize="{DynamicResource ConsoleFontMetadata}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+        <TextBlock Text="{Binding TransferCenterPending}" Foreground="{DynamicResource ConsoleVisualTextSecondaryBrush}" FontSize="{DynamicResource ConsoleFontMetadata}" Margin="0,4,0,0"/>
+        <ProgressBar Style="{StaticResource SynCore.Console.TransferProgress}" Margin="0,9,0,0" Minimum="0" Maximum="100" Value="{Binding TransferProgress,Mode=OneWay}" IsIndeterminate="{Binding IsTransferProgressIndeterminate,Mode=OneWay}" Visibility="{Binding IsTransferProgressVisible,Converter={StaticResource Visible}}"/>
+        <TextBlock x:Name="TransferCenterHelp" Style="{StaticResource ConsoleInputHelpText}" TextWrapping="Wrap" Margin="0,10,0,0"><Run Text="Pulsa "/><InlineUIContainer BaselineAlignment="Center"><Viewbox x:Name="TransferCenterMenuIcon" Width="24" Height="24" Margin="3,0"><Grid Width="24" Height="24" ToolTip="Botón Menú de Xbox"><Ellipse Stroke="{DynamicResource ConsoleVisualTextSecondaryBrush}" StrokeThickness="1.4"/><Path Data="M 6.5,7.5 L 17.5,7.5 M 6.5,12 L 17.5,12 M 6.5,16.5 L 17.5,16.5" Stroke="{DynamicResource ConsoleVisualTextSecondaryBrush}" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/></Grid></Viewbox></InlineUIContainer><Run Text=" para ocultar"/><LineBreak/><Run Text="durante esta sesión"/></TextBlock>
+      </StackPanel>
+    </Border>
+    <Grid x:Name="LaunchTransitionOverlay" Panel.ZIndex="95" Visibility="Collapsed" Background="{DynamicResource ConsoleVisualBackgroundBrush}" Focusable="True">
+      <Image x:Name="LaunchTransitionBackground" Stretch="Uniform" Opacity=".22"/>
+      <local:LaunchExperienceView x:Name="LaunchPresentation"/>
+    </Grid>
+    <Grid x:Name="ConsoleUpdateOverlay" Panel.ZIndex="110" Visibility="Collapsed" Background="{DynamicResource ConsoleVisualOverlayBrush}" Focusable="True" KeyboardNavigation.TabNavigation="Cycle">
+      <Border x:Name="ConsoleUpdatePanel" Width="820" MaxHeight="780" Margin="40" HorizontalAlignment="Center" VerticalAlignment="Center" Style="{StaticResource SynCore.Console.Overlay}" Padding="34">
+        <Grid>
+          <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+          <Grid>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <Border Width="62" Height="62" CornerRadius="16" Padding="6" Background="{DynamicResource ConsoleVisualSurfaceBrush}" BorderBrush="{DynamicResource ConsoleVisualBorderBrush}" BorderThickness="1"><Image Source="/SynCore;component/Assets/Branding/avatar-tile-logo.png" Stretch="Uniform"/></Border>
+            <StackPanel Grid.Column="1" Margin="20,0,0,0" VerticalAlignment="Center"><TextBlock x:Name="ConsoleUpdateTitle" Text="Nueva actualización disponible" FontSize="{DynamicResource ConsoleFontTitle}" FontWeight="Bold"/><TextBlock x:Name="ConsoleUpdateSubtitle" Text="Hay una nueva versión estable de SYNCORE disponible." FontSize="{DynamicResource ConsoleFontBody}" Foreground="{DynamicResource ConsoleVisualTextSecondaryBrush}" Margin="0,5,0,0" TextWrapping="Wrap"/></StackPanel>
+          </Grid>
+          <Border x:Name="ConsoleUpdateVersionPanel" Grid.Row="1" HorizontalAlignment="Left" Margin="0,24,0,18" Padding="17,11" CornerRadius="13" Background="{DynamicResource ConsoleVisualSurfaceBrush}" BorderBrush="{DynamicResource ConsoleVisualBorderBrush}" BorderThickness="1">
+            <StackPanel Orientation="Horizontal"><Border Width="40" Height="40" CornerRadius="8" Background="{DynamicResource ConsoleVisualSurfaceBrush}" BorderThickness="0"><TextBlock Text="↑" FontSize="28" FontWeight="Bold" Foreground="{DynamicResource ConsoleVisualTextPrimaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border><TextBlock x:Name="ConsoleUpdateVersion" Text="v0.0.0" FontSize="24" FontWeight="SemiBold" Margin="14,0,16,0" VerticalAlignment="Center"/><TextBlock Text="Versión estable" Foreground="{DynamicResource ConsoleVisualTextSecondaryBrush}" FontSize="16" VerticalAlignment="Center"/></StackPanel>
+          </Border>
+          <Border x:Name="ConsoleUpdateNotesPanel" Grid.Row="2" Padding="18,15" CornerRadius="15" Background="{DynamicResource ConsoleVisualSurfaceBrush}" BorderBrush="{DynamicResource ConsoleVisualBorderBrush}" BorderThickness="1">
+            <Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions><TextBlock Text="✦  Novedades en esta versión" FontSize="{DynamicResource ConsoleFontSection}" FontWeight="SemiBold" Margin="0,0,0,10"/><FlowDocumentScrollViewer x:Name="ConsoleUpdateNotes" Grid.Row="1" MaxHeight="360" IsToolBarVisible="False" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Background="Transparent" BorderThickness="0" IsTabStop="False"/></Grid>
+          </Border>
+          <StackPanel x:Name="ConsoleUpdateProgressPanel" Grid.Row="3" Visibility="Collapsed" Margin="0,22,0,0"><TextBlock x:Name="ConsoleUpdateProgressText" FontSize="{DynamicResource ConsoleFontBody}" Foreground="{DynamicResource ConsoleVisualTextSecondaryBrush}" TextWrapping="Wrap"/><ProgressBar x:Name="ConsoleUpdateProgress" Height="8" Minimum="0" Maximum="100" Margin="0,13,0,0"/></StackPanel>
+          <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,24,0,0">
+            <Button x:Name="ConsoleUpdateLaterButton" Content="Más tarde" Style="{StaticResource ConsoleSecondaryButton}" MinWidth="175" Click="ConsoleUpdateLater_Click"/>
+            <Button x:Name="ConsoleUpdateNowButton" Content="Actualizar ahora" Style="{StaticResource ConsolePrimaryButton}" MinWidth="210" Margin="14,0,0,0" Click="ConsoleUpdateNow_Click"/>
+            <Button x:Name="ConsoleUpdateAcceptButton" Content="Aceptar" Style="{StaticResource ConsolePrimaryButton}" MinWidth="175" Visibility="Collapsed" Click="ConsoleUpdateLater_Click"/>
+          </StackPanel>
+        </Grid>
+      </Border>
+    </Grid>
+    <Grid x:Name="ExitConsoleOverlay" Panel.ZIndex="100" Visibility="Collapsed" Background="{DynamicResource ConsoleVisualOverlayBrush}">
+      <Border x:Name="ExitConsolePanel" HorizontalAlignment="Center" VerticalAlignment="Center" Style="{StaticResource SynCore.Console.Confirmation}">
+        <StackPanel>
+          <TextBlock x:Name="ExitOverlayTitle" Text="Salir del modo consola" Style="{StaticResource ConsoleDialogTitle}"/>
+          <TextBlock x:Name="ExitOverlayMessage" Text="SYNCORE seguirá abierto en segundo plano." Style="{StaticResource ConsoleDialogBody}" Margin="0,14,0,30"/>
+          <StackPanel Style="{StaticResource ConsoleDialogFooter}">
+            <Button x:Name="ExitOverlayAcceptButton" Content="Salir y minimizar" Style="{StaticResource ConsolePrimaryButton}" Click="ExitOverlayAccept_Click"/>
+            <Button x:Name="ExitOverlayCancelButton" Content="Cancelar" Style="{StaticResource ConsoleSecondaryButton}" Margin="0" Click="ExitOverlayCancel_Click"/>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Grid>
+    <Grid x:Name="RemoveGameOverlay" Panel.ZIndex="120" Visibility="Collapsed" Background="{DynamicResource ConsoleVisualOverlayBrush}" Focusable="True" KeyboardNavigation.TabNavigation="Cycle">
+      <Border x:Name="RemoveGamePanel" HorizontalAlignment="Center" VerticalAlignment="Center" Style="{StaticResource SynCore.Console.Confirmation}" BorderBrush="{DynamicResource ConsoleVisualDangerBrush}">
+        <StackPanel>
+          <TextBlock Text="¿Eliminar de SYNCORE?" Style="{StaticResource ConsoleDialogTitle}"/>
+          <TextBlock x:Name="RemoveGameMessage" Style="{StaticResource ConsoleDialogBody}" Margin="0,16,0,12"/>
+          <TextBlock Text="El juego seguirá instalado en tu PC y sus partidas no se eliminarán. Solo se quitará de tu biblioteca de SYNCORE." FontSize="{DynamicResource ConsoleFontBody}" Foreground="{DynamicResource ConsoleVisualTextSecondaryBrush}" TextAlignment="Center" TextWrapping="Wrap" Margin="0,0,0,30"/>
+          <StackPanel Style="{StaticResource ConsoleDialogFooter}">
+            <Button x:Name="RemoveGameCancelButton" Content="Cancelar" Style="{StaticResource ConsoleSecondaryButton}" Click="RemoveGameCancel_Click"/>
+            <Button x:Name="RemoveGameAcceptButton" Content="Eliminar de GSH" Style="{StaticResource ConsoleDangerButton}" Margin="12,0,0,0" Click="RemoveGameAccept_Click"/>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Grid>
+    <Grid x:Name="ResetPreferencesOverlay" Panel.ZIndex="125" Visibility="Collapsed" Background="{DynamicResource ConsoleVisualOverlayBrush}" Focusable="True" KeyboardNavigation.TabNavigation="Cycle">
+      <Border x:Name="ResetPreferencesPanel" HorizontalAlignment="Center" VerticalAlignment="Center" Style="{StaticResource SynCore.Console.Confirmation}">
+        <StackPanel>
+          <TextBlock Text="¿Restablecer las preferencias?" Style="{StaticResource ConsoleDialogTitle}"/>
+          <TextBlock Text="Se eliminará tu configuración personalizada del Modo consola y se restaurarán los valores predeterminados. Las claves API protegidas se conservarán." Style="{StaticResource ConsoleDialogBody}" Margin="0,16,0,32"/>
+          <StackPanel Style="{StaticResource ConsoleDialogFooter}">
+            <Button x:Name="ResetPreferencesCancelButton" Content="Cancelar" Style="{StaticResource ConsoleSecondaryButton}" Click="ResetPreferencesCancel_Click"/>
+            <Button x:Name="ResetPreferencesAcceptButton" Content="Restablecer" Style="{StaticResource ConsolePrimaryButton}" Margin="12,0,0,0" Click="ResetPreferencesAccept_Click"/>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Grid>
+  </Grid>
+</Window>

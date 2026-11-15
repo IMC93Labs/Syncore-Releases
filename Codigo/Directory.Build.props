@@ -1,0 +1,17 @@
+<Project>
+  <PropertyGroup>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <NuGetAudit>true</NuGetAudit>
+    <Version>2.2.9.0</Version>
+    <AssemblyVersion>2.0.0.0</AssemblyVersion>
+    <FileVersion>$(Version)</FileVersion>
+    <InformationalVersion>2.2.9</InformationalVersion>
+    <GameSyncHubPhase>2.1</GameSyncHubPhase>
+    <GameSyncHubPhaseTitle></GameSyncHubPhaseTitle>
+  </PropertyGroup>
+  <ItemGroup>
+    <AssemblyMetadata Include="GameSyncHubPhase" Value="$(GameSyncHubPhase)" />
+    <AssemblyMetadata Include="GameSyncHubPhaseTitle" Value="$(GameSyncHubPhaseTitle)" />
+  </ItemGroup>
+</Project>

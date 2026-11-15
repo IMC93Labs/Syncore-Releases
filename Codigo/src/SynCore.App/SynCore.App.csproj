@@ -1,0 +1,57 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType><TargetFramework>net8.0-windows10.0.26100.0</TargetFramework><SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion><UseWPF>true</UseWPF><EnableWindowsTargeting>true</EnableWindowsTargeting><EnablePriGenTooling>false</EnablePriGenTooling><EnableCoreMrtTooling>false</EnableCoreMrtTooling>
+    <AssemblyName>SynCore</AssemblyName><RootNamespace>SynCore.App</RootNamespace>
+    <ApplicationIcon>..\..\Assets\Branding\SynCore\syncore-app.ico</ApplicationIcon><ApplicationManifest>app.manifest</ApplicationManifest><AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier><RuntimeIdentifiers>win-x64</RuntimeIdentifiers><SelfContained>true</SelfContained><PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract><IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract><EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <PublishTrimmed>false</PublishTrimmed><PublishReadyToRun>false</PublishReadyToRun><DebugType>none</DebugType><DebugSymbols>false</DebugSymbols><UseAppHost>true</UseAppHost>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(SynCoreNrDiagnostic)' == 'true'"><DefineConstants>$(DefineConstants);SYNCORE_NR_DIAGNOSTIC</DefineConstants></PropertyGroup>
+  <ItemGroup Condition="'$(SynCoreNrDiagnostic)' == 'true'"><Compile Include="..\..\tools\NativeVisualTest\DiagnosticOsdState.cs" Link="Diagnostic\DiagnosticOsdState.cs" /></ItemGroup>
+  <ItemGroup>
+    <Content Include="..\..\tools\PresentMon\PresentMon.exe;..\..\tools\PresentMon\LICENSE.txt;..\..\tools\PresentMon\PERMISOS.md;..\..\tools\PresentMon\Configure-Permissions.ps1">
+      <Link>PresentMon\%(Filename)%(Extension)</Link><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory><CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory><ExcludeFromSingleFile>true</ExcludeFromSingleFile>
+    </Content>
+    <Content Include="..\..\tools\Dlss5SwapperBackend\**\*" Exclude="..\..\tools\Dlss5SwapperBackend\tests\**\*;..\..\tools\Dlss5SwapperBackend\**\*.pdb">
+      <Link>Dlss5SwapperBackend\%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory><CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory><ExcludeFromSingleFile>true</ExcludeFromSingleFile>
+    </Content>
+    <!-- Historical RTX 40 research is retained but never compiled into the application. -->
+    <Compile Remove="Services\ExperimentalDlss5Prototype.cs" />
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App.WindowsForms" />
+    <ProjectReference Include="..\SynCore.Core\SynCore.Core.csproj" />
+    <ProjectReference Include="..\SynCore.Infrastructure\SynCore.Infrastructure.csproj" />
+    <ProjectReference Include="..\SynCore.LegacyImport\SynCore.LegacyImport.csproj" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="8.0.1" />
+    <PackageReference Include="Microsoft.Extensions.Logging" Version="8.0.1" />
+    <PackageReference Include="NAudio" Version="2.2.1" />
+    <PackageReference Include="LibVLCSharp" Version="3.8.5" />
+    <PackageReference Include="VideoLAN.LibVLC.Windows" Version="3.0.21" />
+    <Resource Include="..\..\Assets\Branding\*.png"><Link>Assets\Branding\%(Filename)%(Extension)</Link></Resource>
+    <Resource Include="..\..\Assets\Branding\SynCore\*.*"><Link>Assets\Branding\SynCore\%(Filename)%(Extension)</Link></Resource>
+    <Resource Include="..\..\Assets\Console\Backgrounds\*.png"><Link>Assets\Console\Backgrounds\%(Filename)%(Extension)</Link></Resource>
+    <Resource Include="..\..\Assets\Console\Images\*.png"><Link>Assets\Console\Images\%(Filename)%(Extension)</Link></Resource>
+    <Resource Include="..\..\Assets\Console\Audio\*.wav"><Link>Assets\Console\Audio\%(Filename)%(Extension)</Link></Resource>
+    <Resource Include="..\..\Assets\Console\Startup\*.mp4"><Link>Assets\Console\Startup\%(Filename)%(Extension)</Link></Resource>
+    <Resource Include="..\..\Assets\Console\Startup\*.wav"><Link>Assets\Console\Startup\%(Filename)%(Extension)</Link></Resource>
+  </ItemGroup>
+  <!-- VideoLAN collects native content only BeforeBuild; publishing without a build needs it too. -->
+  <Target Name="IncludeConsoleVideoRuntime" BeforeTargets="ComputeFilesToPublish" DependsOnTargets="CollectVlcFilesToCopyWindows">
+    <ItemGroup>
+      <ResolvedFileToPublish Include="@(Content)" Condition="$([System.String]::Copy('%(Content.Link)').StartsWith('libvlc\'))">
+        <RelativePath>%(Content.Link)</RelativePath>
+        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+        <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
+      </ResolvedFileToPublish>
+    </ItemGroup>
+  </Target>
+  <Target Name="IncludeGameRateRecovery" BeforeTargets="ComputeFilesToPublish">
+    <PropertyGroup><GameRateRecoveryPublishDir>$(MSBuildProjectDirectory)\obj\$(Configuration)\GameRateRecovery\</GameRateRecoveryPublishDir></PropertyGroup>
+    <MSBuild Projects="$(MSBuildProjectDirectory)\..\..\tools\GameRateRecovery\GameRateRecovery.csproj" Targets="Restore;Publish" Properties="Configuration=$(Configuration);RuntimeIdentifier=win-x64;PublishDir=$(GameRateRecoveryPublishDir)" />
+    <ItemGroup>
+      <GameRateRecoveryFiles Include="$(GameRateRecoveryPublishDir)**\*" Exclude="$(GameRateRecoveryPublishDir)**\*.pdb" />
+      <ResolvedFileToPublish Include="@(GameRateRecoveryFiles)"><RelativePath>GameRateRecovery\%(RecursiveDir)%(Filename)%(Extension)</RelativePath><CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory><ExcludeFromSingleFile>true</ExcludeFromSingleFile></ResolvedFileToPublish>
+    </ItemGroup>
+  </Target>
+</Project>

@@ -1,0 +1,7 @@
+Game Sync Hub v0.5.0 - Asistente Añadir juego, Fase 2
+
+- Enriquecimiento automático mediante la tienda pública de Steam en castellano, sin cuenta ni API key.
+- Descarga local y caché de portada, fondo horizontal y descripción.
+- Previsualización, estados parciales, reintento y edición manual antes de guardar.
+- Los fallos de red nunca bloquean el alta y los campos editados por el usuario se conservan.
+

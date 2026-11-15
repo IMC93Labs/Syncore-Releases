@@ -1,0 +1,17 @@
+Game Sync Hub v0.4.1 — Console Redesign
+
+- Modo consola fullscreen, sin bordes ni menú lateral permanente.
+- Biblioteca estilo consola con iconos en la franja superior y fondo dinámico del juego seleccionado.
+- Información de horas, último uso y estado en la zona inferior derecha.
+- Música ambiental local generada por la aplicación, sin recursos externos.
+- Entrada automática al conectar un mando compatible y retorno al escritorio al desconectarlo.
+- Indicador de batería XInput y acceso de ajustes mediante engranaje.
+- Tres fondos originales seleccionables y tres ambientaciones musicales originales.
+- Importación opcional de música propia en MP3, WAV, WMA o M4A.
+- Vistas de detalles, copias, búsqueda, ajustes y menú rápido.
+- Navegación unificada por teclado, mando simulado y XInput.
+- Persistencia del último juego seleccionado.
+- Lanzamiento protegido y retorno automático al finalizar la sesión.
+- Motor estable v0.3.17 conservado sin cambios funcionales.
+
+Pendiente manual: revisión visual en televisor y prueba con mando físico.

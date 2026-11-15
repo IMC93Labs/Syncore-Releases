@@ -1,0 +1,12 @@
+Game Sync Hub v0.4.2 — Console Visual Rebuild
+
+- ConsoleShell reconstruido como sistema visual independiente del escritorio.
+- Carrusel central con carátula seleccionada ampliada, posiciones neutras y tarjeta Añadir juego.
+- Banda horizontal con descripción, estado de partida, instalación, tiempo y última sesión.
+- Iconos vectoriales Geometry embebidos, sin glifos ni fuentes externas.
+- Único fondo predeterminado de aurora y mar.
+- Una pista ambiental original y sonidos propios para foco, aceptar, volver, error y notificación.
+- Menú rápido, ajustes completos, actividad, búsqueda con teclado visual e inactividad.
+- Preferencias persistentes con migración y recuperación segura.
+- Entrada automática con mando, navegación por teclado/mando y retorno al mismo juego.
+- Motor estable v0.3.17 conservado sin cambios funcionales.

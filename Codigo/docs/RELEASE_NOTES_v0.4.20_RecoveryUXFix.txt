@@ -1,0 +1,11 @@
+GAME SYNC HUB v0.4.20 — RECOVERY UX FIX
+
+- Reconstruye de forma segura el catálogo ausente desde juegos verificables de Drive.
+- Conserva GameId y SaveSetId; no modifica paquetes, commits ni carpetas durante el descubrimiento.
+- Recupera la copia actual aunque falte el paquete anterior y registra el historial incompleto.
+- Clasifica sesiones antiguas y datos remotos residuales sin borrarlos.
+- Simplifica onboarding, conexión con Google Drive y Ajustes.
+- Incluye la configuración OAuth del producto; los tokens de usuario continúan protegidos mediante DPAPI.
+- Separa diagnóstico y herramientas técnicas en Opciones avanzadas.
+
+La primera comprobación sobre la estructura real debe realizarse manualmente con la guía incluida.

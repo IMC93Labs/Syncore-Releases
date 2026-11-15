@@ -1,0 +1,35 @@
+<UserControl x:Class="SynCore.App.ScraperMultimediaSettingsView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Loaded="View_Loaded" SizeChanged="View_SizeChanged">
+  <StackPanel>
+    <TextBlock Text="Scraper y multimedia" Style="{StaticResource SynCore.SectionHeader}"/>
+    <CheckBox x:Name="DriveCredentialSync" Content="Sincronizar mis claves API de scrapers con Google Drive" IsChecked="{Binding SyncCredentialsWithDrive,Mode=OneWay}" Click="DriveCredentialSync_Click" Style="{StaticResource SynCore.Toggle.CheckBox}" Margin="0,0,0,4"/>
+    <TextBlock Text="{Binding SyncCredentialsExplanation}" Style="{StaticResource SynCore.HelperText}" TextWrapping="Wrap" Margin="0,0,0,12"/>
+    <Border Style="{StaticResource SynCore.Notification.Success}" Margin="0,0,0,12">
+      <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+        <StackPanel><TextBlock Text="Steam" Style="{StaticResource SynCore.FieldLabel}"/><TextBlock Text="Activo · Proveedor base" Style="{StaticResource SynCore.HelperText}"/><TextBlock Text="Sin configuración. Funciona siempre como fuente principal." Style="{StaticResource SynCore.HelperText}"/></StackPanel>
+        <Border Grid.Column="1" Style="{StaticResource SynCore.Badge.Success}" VerticalAlignment="Center"><TextBlock Text="ACTIVO" Style="{StaticResource SynCore.HelperText}"/></Border>
+      </Grid>
+    </Border>
+    <Expander x:Name="TheGamesDbExpander" IsExpanded="False" Style="{StaticResource SynCore.Settings.Expander}" HorizontalContentAlignment="Stretch">
+      <Expander.Header><Grid x:Name="TheGamesDbHeader"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><StackPanel><TextBlock Text="TheGamesDB" Style="{StaticResource SynCore.FieldLabel}"/><TextBlock Text="Recomendado para fondos" Style="{StaticResource SynCore.HelperText}"/></StackPanel><TextBlock Grid.Column="1" Text="{Binding TheGamesDbStatus}" Style="{StaticResource SynCore.HelperText}" VerticalAlignment="Center"/></Grid></Expander.Header>
+      <Border Style="{StaticResource SynCore.FormSection}">
+        <StackPanel>
+          <TextBlock Text="Proveedor visual opcional para Fanart y fondos fullscreen. Steam permanece como fallback." Style="{StaticResource SynCore.HelperText}"/>
+          <Grid><PasswordBox x:Name="TheGamesDbHiddenKey" PasswordChanged="TheGamesDbHiddenKey_PasswordChanged" Style="{StaticResource SynCore.Input.PasswordBox}"/><TextBox x:Name="TheGamesDbVisibleKey" Text="{Binding TheGamesDbApiKey,UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource SynCore.Input.TextBox}" Visibility="Collapsed"/></Grid>
+          <TextBlock Text="{Binding TheGamesDbDetail}" Style="{StaticResource SynCore.HelperText}"/>
+          <WrapPanel><Button Content="Mostrar" Click="ToggleTheGamesDbKey_Click" Style="{StaticResource SynCore.Button.Secondary}"/><Button Content="Obtener API key" Click="GetTheGamesDbKey_Click" Style="{StaticResource SynCore.Button.Secondary}"/><Button Content="Validar" Click="ValidateTheGamesDb_Click" Style="{StaticResource SynCore.Button.Primary}"/><Button Content="Eliminar clave" Click="RemoveTheGamesDb_Click" Style="{StaticResource SynCore.Button.Danger}"/></WrapPanel>
+        </StackPanel>
+      </Border>
+    </Expander>
+    <Expander x:Name="SteamGridDbExpander" IsExpanded="False" Style="{StaticResource SynCore.Settings.Expander}" HorizontalContentAlignment="Stretch">
+      <Expander.Header><Grid x:Name="SteamGridDbHeader"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><StackPanel><TextBlock Text="SteamGridDB" Style="{StaticResource SynCore.FieldLabel}"/><TextBlock Text="Arte adicional" Style="{StaticResource SynCore.HelperText}"/></StackPanel><TextBlock Grid.Column="1" Text="{Binding Status}" Style="{StaticResource SynCore.HelperText}" VerticalAlignment="Center"/></Grid></Expander.Header>
+      <Border Style="{StaticResource SynCore.FormSection}">
+        <StackPanel>
+          <TextBlock Text="Proveedor visual opcional para Grid, Cover, Logo, Icon y Hero. Steam permanece como fallback." Style="{StaticResource SynCore.HelperText}"/>
+          <Grid><PasswordBox x:Name="SteamGridDbHiddenKey" PasswordChanged="SteamGridDbHiddenKey_PasswordChanged" Style="{StaticResource SynCore.Input.PasswordBox}"/><TextBox x:Name="SteamGridDbVisibleKey" Text="{Binding ApiKey,UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource SynCore.Input.TextBox}" Visibility="Collapsed"/></Grid>
+          <TextBlock Text="{Binding Detail}" Style="{StaticResource SynCore.HelperText}"/>
+          <WrapPanel><Button Content="Mostrar" Click="ToggleSteamGridDbKey_Click" Style="{StaticResource SynCore.Button.Secondary}"/><Button Content="Obtener API key" Click="GetSteamGridDbKey_Click" Style="{StaticResource SynCore.Button.Secondary}"/><Button Content="Validar" Click="ValidateSteamGridDb_Click" Style="{StaticResource SynCore.Button.Primary}"/><Button Content="Eliminar clave" Click="RemoveSteamGridDb_Click" Style="{StaticResource SynCore.Button.Danger}"/></WrapPanel>
+        </StackPanel>
+      </Border>
+    </Expander>
+  </StackPanel>
+</UserControl>

@@ -1,0 +1,11 @@
+{
+  "consumerVersion": "6.5.3",
+  "protocol": 1,
+  "file": "syncore-renodx-control.addon64",
+  "upstreamCommit": "9fb0b7c3563d350aa46eaa01d3e5ca4cbab4a7cb",
+  "compatibleSwapper": "2.2.9",
+  "sha256": "67342f936a492bf82e060e017417ce0b607e2124c23219dd87e7602b94ba4ee2",
+  "consumerSha256": "342341f669f1d64e0c70c8593a07a2fab5075e073dfae97c331c9a6776260a0a",
+  "sdk": "ReShade 6.8.0 API 20 / ImGui 1.92.5",
+  "license": "MIT bridge; RenoDX project MIT (Carlos Lopez Jr.); NVIDIA runtime independent terms"
+}

@@ -1,0 +1,52 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <PlatformTarget>x64</PlatformTarget>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AssemblyName>SynCore.ControllerVirtualization</AssemblyName>
+    <RootNamespace>SynCore.ControllerVirtualization</RootNamespace>
+    <SelfContained>false</SelfContained>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <PublishSingleFile>false</PublishSingleFile>
+    <PublishTrimmed>false</PublishTrimmed>
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+  </PropertyGroup>
+  <ItemGroup>
+    <Content Include="..\..\tools\CpuTelemetry\CpuTelemetry.version"><Link>CpuTelemetry.version</Link><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Content>
+    <RuntimeHostConfigurationOption Include="System.StartupHookProvider.IsSupported" Value="false" />
+    <RuntimeHostConfigurationOption Include="System.Diagnostics.Debugger.IsSupported" Value="false" />
+    <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
+    <Compile Include="..\SynCore.App\Services\GuidePressGesture.cs" Link="Shared\GuidePressGesture.cs" />
+    <Compile Include="..\SynCore.App\Services\ConsoleThemeService.cs" Link="Shared\ConsoleThemeService.cs" />
+    <Compile Include="..\SynCore.App\Services\ConsoleChoiceInteraction.cs" Link="Shared\ConsoleChoiceInteraction.cs" />
+    <Compile Include="..\SynCore.App\Services\ControlCenterQuickControls.cs" Link="Shared\ControlCenterQuickControls.cs" />
+    <Compile Include="..\SynCore.App\Services\ControlCenterWindowLayout.cs" Link="Shared\ControlCenterWindowLayout.cs" />
+    <Compile Include="..\SynCore.App\Services\ControlCenterDirectionRepeat.cs" Link="Shared\ControlCenterDirectionRepeat.cs" />
+    <Reference Include="HIDMaestro.Core"><HintPath>$(HIDMaestroSdkPath)</HintPath><Private>true</Private></Reference>
+    <Compile Include="..\SynCore.Infrastructure\ControllerVirtualizationPrivilegePolicy.cs" Link="Shared\ControllerVirtualizationPrivilegePolicy.cs" />
+    <Compile Include="..\SynCore.Core\LegacyGameSyncHubCompatibility.cs" Link="Shared\LegacyGameSyncHubCompatibility.cs" />
+    <Compile Include="..\SynCore.Infrastructure\ControllerVirtualizationPolicy.cs" Link="Shared\ControllerVirtualizationPolicy.cs" />
+    <Compile Include="..\SynCore.Infrastructure\ControllerHostLifecycle.cs" Link="Shared\ControllerHostLifecycle.cs" />
+    <Compile Include="..\SynCore.Infrastructure\HidHidePhysicalControllerResolver.cs" Link="Shared\HidHidePhysicalControllerResolver.cs" />
+    <Compile Include="..\SynCore.App\Services\ControllerBatteryTelemetry.cs" Link="Shared\ControllerBatteryTelemetry.cs" />
+    <Compile Include="..\SynCore.App\Services\ConsoleCursorVisibilityController.cs" Link="Shared\ConsoleCursorVisibilityController.cs" />
+    <Compile Include="..\SynCore.App\Services\ControllerControlCenter.cs" Link="Shared\ControllerControlCenter.cs" />
+    <Compile Include="..\SynCore.App\Services\ConsoleOverlayOwnershipCoordinator.cs" Link="Shared\ConsoleOverlayOwnershipCoordinator.cs" />
+    <Page Include="..\SynCore.App\ConsoleVisualTokens.xaml" Link="ConsoleVisualTokens.xaml" />
+    <Page Include="..\SynCore.App\ControlCenterQuickStyles.xaml" Link="ControlCenterQuickStyles.xaml" />
+    <Page Include="..\SynCore.App\ControlCenterView.xaml" Link="ControlCenterView.xaml" />
+    <Compile Include="..\SynCore.App\ControlCenterView.xaml.cs" Link="ControlCenterView.xaml.cs"><DependentUpon>ControlCenterView.xaml</DependentUpon></Compile>
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleToAttribute"><_Parameter1>SynCore.Infrastructure.Tests</_Parameter1></AssemblyAttribute>
+    <Content Include="ThirdParty\SDL3\win-x64\SDL3.dll"><Link>SDL3.dll</Link><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory><CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory></Content>
+    <Content Include="ThirdParty\SDL3\win-x64\LICENSE.txt"><Link>SDL3-LICENSE.txt</Link><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory><CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory></Content>
+  </ItemGroup>
+  <Target Name="ValidateHIDMaestroSdkPath" BeforeTargets="ResolveReferences">
+    <Error Condition="'$(HIDMaestroSdkPath)' == ''" Text="HIDMaestroSdkPath must explicitly identify the approved HIDMaestro.Core.dll." />
+    <Error Condition="'$(HIDMaestroSdkPath)' != '' and !Exists('$(HIDMaestroSdkPath)')" Text="HIDMaestroSdkPath does not exist: $(HIDMaestroSdkPath)" />
+  </Target>
+</Project>

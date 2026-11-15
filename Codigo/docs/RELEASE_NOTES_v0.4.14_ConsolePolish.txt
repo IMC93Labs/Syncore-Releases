@@ -1,0 +1,9 @@
+GAME SYNC HUB v0.4.14
+
+- Detalles permite recorrer y activar Jugar, Copias y Volver con teclado o mando.
+- Menú rápido rediseñado para consola: selección de fila completa, desplazamiento automático y controles inferiores accesibles.
+- Izquierda/derecha ajusta volúmenes y Enter/A conmuta las opciones rápidas.
+- Audio de navegación protegido frente a solapamiento y saturación mediante una sola voz, intervalo seguro y margen de ganancia.
+- Hora ampliada, batería más próxima y descripción inferior desplazada hacia el borde derecho.
+
+El motor estable de partidas no se ha modificado.

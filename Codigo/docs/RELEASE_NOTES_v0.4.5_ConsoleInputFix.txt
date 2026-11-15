@@ -1,0 +1,15 @@
+GAME SYNC HUB v0.4.5 - REPARACIÓN DE ENTRADA DE CONSOLA
+
+- Separados definitivamente el juego seleccionado y el elemento que tiene el foco.
+- Navegación explícita entre nube, ajustes, carrusel y Jugar/Detalles/Copias.
+- Enter/A activa exactamente el control enfocado y Escape vuelve al escritorio desde la raíz.
+- La tarjeta solo se amplía mientras el carrusel conserva el foco.
+- Leyenda inferior dinámica para teclado o mando.
+- Batería real del equipo mediante la API de energía de Windows, con indicador de carga.
+- Música ambiental original y sonidos de interfaz precargados e incluidos en el EXE.
+- Dos tarjetas inferiores independientes, más bajas y con separación visible.
+- 330 pruebas superadas y motor de sincronización estable sin cambios funcionales.
+
+Pendientes manuales:
+- Recorrido con un mando físico.
+- OAuth real de Google Drive desde la sesión interactiva del usuario.

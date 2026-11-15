@@ -1,0 +1,12 @@
+GAME SYNC HUB v0.4.7 - CONSOLE POLISH
+
+- Nueva pista ambiental original Nova y selector Nova/Aurora.
+- Audio de interfaz inmediato con pools de voces independientes para navegación rápida.
+- Volúmenes, música y sonidos de interfaz configurables y persistentes.
+- Barra superior reparada: ajustes, batería vertical y reloj limpio.
+- Carrusel y paneles inferiores reajustados para mejorar lectura y foco.
+- Paneles de información ocultos al abandonar el carrusel.
+- Portada segura integrada para imágenes ausentes o dañadas.
+- Navegación completa de ajustes mediante mando o teclado.
+
+El motor estable de sincronización no se ha modificado.

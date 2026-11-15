@@ -1,0 +1,11 @@
+GAME SYNC HUB v0.4.6 - CONSOLE POLISH
+
+- Audio ambiental y sonidos de interfaz precargados desde caché verificada por SHA-256.
+- Navegación explícita ampliada a todas las vistas, controles y diálogos del Modo Consola.
+- Barra superior reorganizada con nube, batería horizontal, Ajustes y hora.
+- Aviso temporal de dispositivo de entrada y ayuda inferior compacta.
+- Carrusel sin título redundante, portada fallback integrada y paneles inferiores simétricos.
+
+El motor estable de partidas no se ha modificado.
+
+Pendientes de validación manual: audición física, recorrido con mando físico y OAuth real de Google Drive.

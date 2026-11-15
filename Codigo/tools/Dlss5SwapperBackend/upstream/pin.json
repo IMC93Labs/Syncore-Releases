@@ -1,0 +1,16 @@
+{
+  "version": "2.2.9",
+  "release": "v2.2.9",
+  "commit": "9fb0b7c3563d350aa46eaa01d3e5ca4cbab4a7cb",
+  "protocol": 1,
+  "upstream": "https://github.com/rakanki911/DLSS5-Swapper",
+  "author": "Rakan Alkhaldi",
+  "license": "MIT",
+  "localPatches": [
+    "scan.js: general Unity device-log evidence with executable/engine fingerprint invalidation",
+    "file-journal.js/backend-manager.js: explicitly join SYNCORE preparation in the existing durable transaction",
+    "apply.js: journal the retired manifest for interrupted Restore rollback",
+    "vulkan-layer.js/vulkan-mutex.js/file-journal.js: shared membership participates in durable journal schema 2 with scoped rollback and process-owned mutex; adapter revision 5",
+    "adapter revision 6: Native DX11/Vulkan mirror, authenticated x86 game/host binding, per-process Vulkan interop environment and family-safe RTX50 acquisition"
+  ]
+}

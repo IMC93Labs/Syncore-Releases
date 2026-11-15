@@ -1,0 +1,10 @@
+GAME SYNC HUB v0.4.11 — CONSOLE AUDIO Y TOPBAR POLISH
+
+- Barra superior ordenada como nube, ajustes, batería y hora al extremo derecho.
+- Hora ampliada y engranaje enfocado sin escalado ni recorte.
+- Ajustes reforzados con fondos más sólidos y textos de alto contraste.
+- Nuevos sonidos originales para mover, aceptar, volver y ambiente.
+- Pool ampliado a seis voces con control de repetición para navegación rápida.
+- Se conservan Jugar + Más acciones, fallback genérico y navegación completa.
+
+El motor estable de saves, Drive, snapshots, conflictos, restauración y junctions no se ha modificado.

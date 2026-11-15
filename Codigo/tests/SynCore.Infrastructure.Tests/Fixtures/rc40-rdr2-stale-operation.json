@@ -1,0 +1,13 @@
+{
+  "gameId": "57e7fdff-f580-460e-885d-151756d7d324",
+  "saveSetId": "5ca7a2f2-c57a-f788-0ce1-e68627feb15c",
+  "staleOperationId": "cf2d38dd-d163-4249-98c8-981bdf710e4c",
+  "currentOperationId": "99de725a-d919-4ca9-8bca-a55df7643649",
+  "sqliteStage": "Interrupted",
+  "sqliteSequence": 7,
+  "durablePreviousStage": "Superseded",
+  "durablePreviousSequence": 6,
+  "saveSetState": "Synced",
+  "activeCanonicalSha256": "354C5B0985CC1254BB8F2641224935CD668D301C2D982BDD29CD4AEA69672266",
+  "currentPackageSha256": "3C3ED8FBB0B18EC19270F4FB1895216C5557620A0A5EE1EFF257147CBBAC2907"
+}

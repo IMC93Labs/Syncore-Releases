@@ -1,0 +1,10 @@
+GAME SYNC HUB v0.4.23 — UX Y METADATOS
+
+- Ajustes reorganizados en una vista compacta: inicio y comportamiento de juego juntos, Drive en una sola fila y opciones avanzadas plegables.
+- Accesos persistentes a Modo consola y Acerca de, con cabecera visual unificada.
+- Título de juego centrado dinámicamente en Modo consola.
+- Tiempo jugado y última ejecución incorporados al catálogo remoto compatible y restaurados sin sumas duplicadas.
+- La adopción recupera también el historial disponible del perfil local anterior.
+- Mensajes claros sobre qué partida queda activa y qué archivos no se modifican.
+- Callback OAuth más compacto, no bloqueante y con varios intentos seguros de cierre.
+

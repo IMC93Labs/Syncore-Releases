@@ -1,0 +1,10 @@
+GAME SYNC HUB v0.4.21 — RECOVERY FILTER & OAUTH FIX
+
+- Recuperación remota estricta: solo importa juegos actuales verificables.
+- Reconoce las seis carpetas históricas automáticas como posibles residuos y nunca las borra.
+- Las lecturas ya no crean carpetas fantasma dentro de Juegos.
+- Sondas aisladas en Game Sync Hub Test Probes, con journal, IDs exactos y limpieza verificable.
+- Historial Previous incompleto no bloquea la partida Current.
+- Revisión remota en lista con estado, motivo, acción e ID.
+- OAuth cancelable y reintentable; callback cierra listener e intenta cerrar la pestaña.
+- Logo reparado en el paso 2 y botones de Drive coherentes con el estado conectado.

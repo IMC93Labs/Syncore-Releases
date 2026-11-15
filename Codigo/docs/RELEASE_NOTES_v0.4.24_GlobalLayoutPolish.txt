@@ -1,0 +1,4 @@
+GAME SYNC HUB v0.4.35 — RELEASE CANDIDATE
+
+- Auditoría integral de regresión completada con servicios simulados y datos temporales.
+- Sin regresiones automáticas conocidas; pendiente validación manual con Windows, Chrome, Drive y mando reales.

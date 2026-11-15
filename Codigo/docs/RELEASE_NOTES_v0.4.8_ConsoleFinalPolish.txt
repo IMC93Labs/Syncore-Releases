@@ -1,0 +1,12 @@
+GAME SYNC HUB v0.4.8 - CONSOLE FINAL POLISH
+
+- Navegación reparada entre tarjeta y acciones Jugar, Detalles y Copias.
+- Barra superior reajustada con icono de Ajustes seguro, reloj mayor y batería agrupada con la hora.
+- Nueva composición Nova original, tecnológica, suave y ambiental.
+- Nuevos sonidos originales y diferenciados para mover, aceptar y volver.
+- Reproducción rápida estabilizada mediante clic corto, control de frecuencia y pool de voces.
+- Leyendas de teclado y mando más compactas y sin recortes.
+- Carrusel sin marco guía ni adorno de foco nativo.
+- Avisos temporales de teclado y mando más legibles.
+
+El motor estable de partidas y Google Drive no se ha modificado.

@@ -1,0 +1,6 @@
+{
+  "sdk": "ReShade 6.8 API20",
+  "purpose": "read-only-input-diagnostics",
+  "sha256": "7b7096d009343f34cabf6b3de802e3d7a14ef66ddad07b039d216c3ead3c3f71",
+  "file": "syncore-input-diagnostics.addon64"
+}

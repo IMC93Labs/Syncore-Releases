@@ -1,0 +1,10 @@
+GAME SYNC HUB v0.4.10 — CONSOLE UX FINAL LAYOUT POLISH
+
+- Barra superior reorganizada: batería, hora ampliada y ajustes sin recorte.
+- Bloque inferior simplificado con Jugar y menú contextual de acciones secundarias.
+- Descripción independiente, carrusel limpio y leyenda de controles compacta.
+- Fallback de portada reforzado para imágenes ausentes, dañadas, transparentes o inútiles.
+- Navegación, aceptar, volver y ambiente regenerados mediante síntesis original.
+- Pool de audio y caché verificada conservados para entradas rápidas.
+
+El motor estable de saves, Drive, snapshots, conflictos, restauración y junctions no se ha modificado.

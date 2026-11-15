@@ -1,0 +1,8 @@
+GAME SYNC HUB v0.4.15
+
+- Sonido de navegación suavizado, con menor ganancia y sin reiniciar una muestra todavía activa.
+- Intervalo seguro de 90 ms para evitar acumulaciones durante desplazamientos rápidos.
+- Hora ampliada y batería integrada en una cápsula compacta junto al reloj.
+- Última vez y Tiempo jugado centrados en dos columnas equivalentes.
+
+El motor estable de partidas no se ha modificado.

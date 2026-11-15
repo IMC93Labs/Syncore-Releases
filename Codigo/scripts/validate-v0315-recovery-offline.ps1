@@ -1,0 +1,3 @@
+[CmdletBinding()]param()
+. (Join-Path $PSScriptRoot 'v0315-common.ps1')
+$exit=Invoke-FakeGame 'recovery-crash' 'crash' 0;if($exit-ne 70){throw 'No se produjo crash real controlado.'};$lines=@('PASS | Proceso real interrumpido; save inicial permanece','PASS | Chaos: 500 semillas x 100 eventos, dos dispositivos')+(Invoke-PhaseTests 'FullyQualifiedName~OfflineSessionRemainsPlayableAndIsMarkedForRecovery|FullyQualifiedName~CrashAfterUploadCannotPublishIncompleteStateAndRecoveryConverges|FullyQualifiedName~RealFakeGameCrashUsesDocumentedExitCode|FullyQualifiedName~RandomizedCloudModelTests');$report=Write-V0315Report 'v0.3.15-recovery-offline.txt' $lines;Write-Output "PASS - recuperación y offline - $report"

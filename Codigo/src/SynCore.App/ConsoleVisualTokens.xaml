@@ -1,0 +1,69 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+  <!-- GSH Graphite semantic palette. ConsoleThemeService keeps these keys synchronized. -->
+  <Color x:Key="ConsoleVisualBackgroundColor">#0B0D0E</Color>
+  <Color x:Key="ConsoleVisualSurfaceColor">#131617</Color>
+  <Color x:Key="ConsoleVisualSurfaceStrongColor">#181F20</Color>
+  <Color x:Key="ConsoleVisualBorderColor">#333A37</Color>
+  <Color x:Key="ConsoleVisualTextPrimaryColor">#F3F5F2</Color>
+  <Color x:Key="ConsoleVisualTextSecondaryColor">#989F9B</Color>
+  <Color x:Key="ConsoleVisualFocusColor">#B7F52A</Color>
+  <Color x:Key="ConsoleVisualSuccessColor">#75BD78</Color>
+  <Color x:Key="ConsoleVisualWarningColor">#D9AE55</Color>
+  <Color x:Key="ConsoleVisualDangerColor">#D96A63</Color>
+
+  <SolidColorBrush x:Key="ConsoleVisualBackgroundBrush" Color="{StaticResource ConsoleVisualBackgroundColor}"/>
+  <SolidColorBrush x:Key="ConsoleVisualSurfaceBrush" Color="{StaticResource ConsoleVisualSurfaceColor}"/>
+  <SolidColorBrush x:Key="ConsoleVisualSurfaceStrongBrush" Color="{StaticResource ConsoleVisualSurfaceStrongColor}"/>
+  <SolidColorBrush x:Key="ConsoleVisualOverlayBrush" Color="#E60B0D0E"/>
+  <SolidColorBrush x:Key="ConsoleVisualBorderBrush" Color="{StaticResource ConsoleVisualBorderColor}"/>
+  <SolidColorBrush x:Key="ConsoleVisualTextPrimaryBrush" Color="{StaticResource ConsoleVisualTextPrimaryColor}"/>
+  <SolidColorBrush x:Key="ConsoleVisualTextSecondaryBrush" Color="{StaticResource ConsoleVisualTextSecondaryColor}"/>
+  <SolidColorBrush x:Key="ConsoleVisualMutedBrush" Color="{StaticResource ConsoleVisualTextSecondaryColor}"/>
+  <SolidColorBrush x:Key="ConsoleVisualFocusBrush" Color="{StaticResource ConsoleVisualFocusColor}"/>
+  <SolidColorBrush x:Key="ConsoleVisualActiveBrush" Color="#60B7F52A"/>
+  <SolidColorBrush x:Key="ConsoleVisualSelectedBrush" Color="#34B7F52A"/>
+  <SolidColorBrush x:Key="ConsoleVisualCurrentBrush" Color="{StaticResource ConsoleVisualSuccessColor}"/>
+  <SolidColorBrush x:Key="ConsoleVisualSuccessBrush" Color="{StaticResource ConsoleVisualSuccessColor}"/>
+  <SolidColorBrush x:Key="ConsoleVisualWarningBrush" Color="{StaticResource ConsoleVisualWarningColor}"/>
+  <SolidColorBrush x:Key="ConsoleVisualDangerBrush" Color="{StaticResource ConsoleVisualDangerColor}"/>
+  <SolidColorBrush x:Key="ConsoleVisualDisabledBrush" Color="#66717D"/>
+
+  <sys:Double x:Key="ConsoleSpacing8">8</sys:Double>
+  <sys:Double x:Key="ConsoleSpacing12">12</sys:Double>
+  <sys:Double x:Key="ConsoleSpacing16">16</sys:Double>
+  <sys:Double x:Key="ConsoleSpacing24">24</sys:Double>
+  <sys:Double x:Key="ConsoleSpacing32">32</sys:Double>
+  <Thickness x:Key="ConsoleSpacingAll8">8</Thickness>
+  <Thickness x:Key="ConsoleSpacingHorizontal24">24,0</Thickness>
+
+  <CornerRadius x:Key="ConsoleRadiusSmall">10</CornerRadius>
+  <CornerRadius x:Key="ConsoleRadiusMedium">16</CornerRadius>
+  <CornerRadius x:Key="ConsoleRadiusLarge">24</CornerRadius>
+  <CornerRadius x:Key="ConsoleRadiusModal">32</CornerRadius>
+  <CornerRadius x:Key="ConsoleRadiusPill">8</CornerRadius>
+
+  <Thickness x:Key="ConsoleBorderThin">1</Thickness>
+  <Thickness x:Key="ConsoleBorderActive">2</Thickness>
+  <Thickness x:Key="ConsoleBorderFocus">3</Thickness>
+
+  <!-- Calibrated for the 1920x1080 console design surface and scaled by its Viewbox. -->
+  <sys:Double x:Key="ConsoleFontHeroTitle">48</sys:Double>
+  <sys:Double x:Key="ConsoleFontTitle">36</sys:Double>
+  <sys:Double x:Key="ConsoleFontSection">24</sys:Double>
+  <sys:Double x:Key="ConsoleFontBody">20</sys:Double>
+  <sys:Double x:Key="ConsoleFontMetadata">17</sys:Double>
+  <sys:Double x:Key="ConsoleFontHelp">16</sys:Double>
+  <sys:Double x:Key="ConsoleFontClock">58</sys:Double>
+
+  <sys:Double x:Key="ConsoleControlCompactHeight">48</sys:Double>
+  <sys:Double x:Key="ConsoleControlHeight">58</sys:Double>
+  <sys:Double x:Key="ConsoleInputCapsuleSize">28</sys:Double>
+
+  <Duration x:Key="ConsoleMotionFast">0:0:0.12</Duration>
+  <Duration x:Key="ConsoleMotionNormal">0:0:0.18</Duration>
+  <Duration x:Key="ConsoleMotionContext">0:0:0.25</Duration>
+  <CubicEase x:Key="ConsoleMotionEaseOut" EasingMode="EaseOut"/>
+  <CubicEase x:Key="ConsoleMotionEaseIn" EasingMode="EaseIn"/>
+</ResourceDictionary>

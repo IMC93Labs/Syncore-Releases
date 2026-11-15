@@ -1,0 +1,9 @@
+{
+  "name": "syncore-dlss5-swapper-backend",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "extract-zip": "2.0.1",
+    "yauzl": "2.10.0"
+  }
+}

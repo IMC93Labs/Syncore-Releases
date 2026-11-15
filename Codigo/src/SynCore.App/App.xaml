@@ -1,0 +1,18 @@
+<Application x:Class="SynCore.App.App" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:SynCore.App">
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="Themes/SynCoreTheme.xaml"/>
+        <ResourceDictionary Source="ConsoleIcons.xaml"/>
+        <ResourceDictionary Source="ConsoleVisualTokens.xaml"/>
+        <ResourceDictionary Source="ConsoleStyles.xaml"/>
+        <ResourceDictionary Source="Themes/SynCore.Tokens.xaml"/>
+        <ResourceDictionary Source="Themes/SynCore.Brushes.xaml"/>
+        <ResourceDictionary Source="Themes/SynCore.Typography.xaml"/>
+        <ResourceDictionary Source="Themes/SynCore.Controls.xaml"/>
+      </ResourceDictionary.MergedDictionaries>
+      <local:BoolVisibilityConverter x:Key="Visible"/>
+      <local:FileImageSourceConverter x:Key="FileImageSource"/>
+    </ResourceDictionary>
+  </Application.Resources>
+</Application>

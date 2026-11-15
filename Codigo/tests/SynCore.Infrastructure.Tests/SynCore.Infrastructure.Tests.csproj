@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><TargetFramework>net8.0-windows10.0.26100.0</TargetFramework><SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion><UseWPF>true</UseWPF><EnableWindowsTargeting>true</EnableWindowsTargeting><RuntimeIdentifiers>win-x64</RuntimeIdentifiers><EnablePriGenTooling>false</EnablePriGenTooling><EnableCoreMrtTooling>false</EnableCoreMrtTooling><IsPackable>false</IsPackable><IsTestProject>true</IsTestProject><AssemblyName>SynCore.Infrastructure.Tests</AssemblyName><RootNamespace>SynCore.Infrastructure.Tests</RootNamespace></PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\src\SynCore.App\Services\ExperimentalDlss5Prototype.cs" Link="Research\ExperimentalDlss5Prototype.cs" />
+    <Compile Include="..\..\src\SynCore.ControllerVirtualization\GuideInputRouting.cs" Link="Shared\GuideInputRouting.cs" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1"/><PackageReference Include="xunit" Version="2.9.2"/><PackageReference Include="xunit.runner.visualstudio" Version="2.8.2"><PrivateAssets>all</PrivateAssets><IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets></PackageReference>
+    <ProjectReference Include="..\..\src\SynCore.Core\SynCore.Core.csproj"/><ProjectReference Include="..\..\src\SynCore.Infrastructure\SynCore.Infrastructure.csproj"/><ProjectReference Include="..\..\src\SynCore.App\SynCore.App.csproj"/>
+  </ItemGroup>
+  <ItemGroup><Content Include="Fixtures\rc40-rdr2-stale-operation.json"><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Content></ItemGroup>
+</Project>

@@ -1,0 +1,15 @@
+GAME SYNC HUB v0.4.18
+
+RECUPERACIÓN DE BIBLIOTECA Y CONFIGURACIÓN SEGURA
+
+- Catálogo remoto portable, versionado e idempotente con GameId canónico.
+- Biblioteca global separada de instalaciones, rutas y junctions de cada equipo.
+- Recuperación tras reinstalación sin restaurar partidas ni aplicar rutas automáticamente.
+- Estados: instalado, pendiente de configurar, no instalado, necesita revisión e incompleto.
+- Asistente Configurar en este equipo / Volver a enlazar.
+- Detección de save ausente, vacío, inicial, real y enlaces no seguros.
+- Elección explícita entre Google Drive, copia local o conservar ambas.
+- Snapshot previo, paquete verificado, journal durable, rollback e idempotencia.
+- El junction sigue siendo el último paso y solo se registra tras verificarse.
+
+El Modo Consola v0.4.17 y el motor estable no se han rediseñado.
