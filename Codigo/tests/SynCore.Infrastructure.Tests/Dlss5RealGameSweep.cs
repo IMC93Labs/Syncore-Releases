@@ -68,6 +68,7 @@ public sealed class Dlss5RealGameSweep
             Dlss5Service.Shared.Observe(null,null);await Task.Delay(8000);await Dlss5Service.Shared.RefreshAsync(null,null);await Task.Delay(8000);
             var after=Inventory(dir);L("restaurado idéntico al original: "+(after==before));
             if(after!=before)L("diferencias: "+string.Join(", ",after.Split('\n').Except(before.Split('\n')).Concat(before.Split('\n').Except(after.Split('\n'))).Take(12)));
+            }
         }
     }
 }
