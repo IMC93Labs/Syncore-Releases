@@ -56,7 +56,7 @@ public sealed class RemoteHardeningV0421Tests:IDisposable
     public void OnboardingAndConnectedSettingsExposeCorrectState()
     {
         var app=Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"../../../../../src/SynCore.App"));var wizard=File.ReadAllText(Path.Combine(app,"FirstRunWindow.xaml"));var main=File.ReadAllText(Path.Combine(app,"MainWindow.xaml"));
-        Assert.Contains("HeaderLogo",wizard);Assert.Contains("avatar-tile-logo.png",wizard);Assert.Contains("RenderOptions.BitmapScalingMode=\"HighQuality\"",wizard);Assert.NotNull(Application.GetResourceStream(new Uri("/SynCore;component/Assets/Branding/avatar-tile-logo.png",UriKind.Relative)));Assert.Contains("IsGoogleDriveConnected",main);Assert.Contains("Content=\"Conectar\"",main);Assert.Contains("Value=\"Collapsed\"",main);
+        Assert.Contains("HeaderLogo",wizard);Assert.Contains("avatar-tile-logo.png",wizard);Assert.Contains("RenderOptions.BitmapScalingMode=\"HighQuality\"",wizard);Assert.NotNull(Application.GetResourceStream(new Uri("/SynCore;component/Assets/Branding/avatar-tile-logo.png",UriKind.Relative)));Assert.Contains("IsGoogleDriveConnected",main);Assert.Contains("x:Name=\"ConnectDriveButton\" Content=\"{Binding GoogleDriveConnectText}\"",main);Assert.Contains("\"Conectar\"",File.ReadAllText(Path.Combine(app,"MainViewModel.cs")));Assert.Contains("Value=\"Collapsed\"",main);
     }
 
     private async Task<Fixture> CreateAsync(string name)
