@@ -29,6 +29,26 @@ public sealed class DeferredHistoryProductiveTests:IDisposable
         var restarted=new DeferredHistoryAuditService(f.Store,new CloudStateRepository(f.Database),f.Jobs){RepairClock=clock};Assert.Equal(HistoryAuditStage.Pending,(await restarted.RunAsync(f.Game)).State);Assert.Equal(0,f.Store.RepairWrites);clock.Advance(TimeSpan.FromMinutes(3));var completed=await restarted.RunAsync(f.Game);Assert.Equal(HistoryAuditStage.Completed,completed.State);Assert.True(completed.Repaired);Assert.Equal(1,f.Store.RepairWrites);Assert.Equal("N1",f.Store.State.CurrentCommitId);Assert.Equal("N",f.Store.State.PreviousCommitId);Assert.True(await restarted.CanRunGcAsync(f.Game));Assert.Equal(HistoryAuditStage.Completed,(await restarted.RunAsync(f.Game)).State);Assert.Equal(1,f.Store.RepairWrites);
     }
 
+    [Theory] [InlineData(false)] [InlineData(true)]
+    public async Task Missing_historical_package_is_recreated_from_exact_local_copy(bool driveReturns404)
+    {
+        var f=await FixtureAsync();var path=Path.Combine(root,"local-n.gshpack");Directory.CreateDirectory(root);await File.WriteAllBytesAsync(path,f.Store.HistoricalBytes);
+        await f.Repository.UpsertPackageAsync(new(){PackageId="pkg-n",CommitId="N",GameId=f.Game,SaveSetId=f.Set,DeviceId=Guid.NewGuid(),OperationId=Guid.NewGuid(),LocalPath=path,PackageHash=Hash(f.Store.HistoricalBytes),Size=f.Store.HistoricalBytes.Length,Verified=true});
+        f.Store.MissingHistorical=true;f.Store.Missing404=driveReturns404;
+        var audit=new DeferredHistoryAuditService(f.Store,f.Repository,f.Jobs);var result=await audit.RunAsync(f.Game);
+        Assert.Equal(HistoryAuditStage.Completed,result.State);Assert.True(result.Repaired);Assert.Equal(1,f.Store.PutCalls);Assert.Equal("N1",f.Store.State.HistoryAuditedThrough);Assert.Equal("N1",f.Store.State.CurrentCommitId);Assert.Equal("N",f.Store.State.PreviousCommitId);Assert.True(await audit.CanRunGcAsync(f.Game));
+    }
+
+    [Theory] [InlineData(false)] [InlineData(true)]
+    public async Task Missing_historical_package_without_matching_local_copy_stays_pending_and_uploads_nothing(bool driveReturns404)
+    {
+        var f=await FixtureAsync();f.Store.MissingHistorical=true;f.Store.Missing404=driveReturns404;
+        var noLocal=await new DeferredHistoryAuditService(f.Store,f.Repository,f.Jobs).RunAsync(f.Game);Assert.Equal(HistoryAuditStage.Pending,noLocal.State);Assert.Equal(0,f.Store.PutCalls);Assert.Null(f.Store.State.HistoryAuditedThrough);
+        var path=Path.Combine(root,"wrong-n.gshpack");Directory.CreateDirectory(root);await File.WriteAllBytesAsync(path,[9,9,9,9]);
+        await f.Repository.UpsertPackageAsync(new(){PackageId="pkg-n",CommitId="N",GameId=f.Game,SaveSetId=f.Set,DeviceId=Guid.NewGuid(),OperationId=Guid.NewGuid(),LocalPath=path,PackageHash=Hash(f.Store.HistoricalBytes),Size=4,Verified=true});
+        var wrong=await new DeferredHistoryAuditService(f.Store,f.Repository,f.Jobs).RunAsync(f.Game);Assert.Equal(HistoryAuditStage.Pending,wrong.State);Assert.Equal(0,f.Store.PutCalls);Assert.Null(f.Store.State.HistoryAuditedThrough);
+    }
+
     [Fact] public async Task Missing_exact_source_does_not_repair_or_advance_watermark()
     {
         var f=await FixtureAsync();f.Store.CorruptHistorical();var result=await new DeferredHistoryAuditService(f.Store,f.Repository,f.Jobs).RunAsync(f.Game);Assert.Equal(HistoryAuditStage.Pending,result.State);Assert.Equal(0,f.Store.RepairWrites);Assert.Null(f.Store.State.HistoryAuditedThrough);
@@ -114,9 +134,10 @@ public sealed class DeferredHistoryProductiveTests:IDisposable
             }
             State=Clone(state);AuditStateWrites++;return Task.CompletedTask;
         }
-        public Task<CloudPackageObservation?> InspectPackageAsync(Guid id,string packageId,CancellationToken ct=default){if(AdvanceCurrentDuringInspection){AdvanceCurrentDuringInspection=false;State.CurrentCommitId="N2";State.CurrentPackageId="pkg-n2";State.PreviousCommitId="N1";State.PreviousPackageId="pkg-n1";State.HistoryAuditState=HistoryAuditStage.Pending;State.HistoryAuditTarget="N2";}var bytes=packageId=="pkg-n"?historical:CurrentBytes;return Task.FromResult<CloudPackageObservation?>(new(packageId=="pkg-n"?"file-n":"file-n1",etag,bytes.Length,Hash(bytes),new Dictionary<string,string>{{"gshType","package"},{"gshPackage",packageId},{"gshGame",game.ToString("N")},{"gshSaveSet",set.ToString("N")},{"gshSha256",packageId=="pkg-n"?Hash(HistoricalBytes):Hash(CurrentBytes)}}));}
+        public bool MissingHistorical,Missing404;public int PutCalls;
+        public Task<CloudPackageObservation?> InspectPackageAsync(Guid id,string packageId,CancellationToken ct=default){if(packageId=="pkg-n"&&MissingHistorical){if(Missing404)throw new GoogleDriveApiException(SaveSyncErrorCode.InvalidManifest,"El recurso gestionado de Google Drive ya no existe.",System.Net.HttpStatusCode.NotFound);return Task.FromResult<CloudPackageObservation?>(null);}if(AdvanceCurrentDuringInspection){AdvanceCurrentDuringInspection=false;State.CurrentCommitId="N2";State.CurrentPackageId="pkg-n2";State.PreviousCommitId="N1";State.PreviousPackageId="pkg-n1";State.HistoryAuditState=HistoryAuditStage.Pending;State.HistoryAuditTarget="N2";}var bytes=packageId=="pkg-n"?historical:CurrentBytes;return Task.FromResult<CloudPackageObservation?>(new(packageId=="pkg-n"?"file-n":"file-n1",etag,bytes.Length,Hash(bytes),new Dictionary<string,string>{{"gshType","package"},{"gshPackage",packageId},{"gshGame",game.ToString("N")},{"gshSaveSet",set.ToString("N")},{"gshSha256",packageId=="pkg-n"?Hash(HistoricalBytes):Hash(CurrentBytes)}}));}
         public async Task<CloudPackageRepairResult> RepairCorruptPackageAsync(CloudPackageRepairTarget target,SavePackageRecord source,CancellationToken ct=default){if(Offline)throw new IOException("offline");if(target.ObservedETag!=etag)return new(CloudPackageRepairStatus.StaleTarget);var bytes=await File.ReadAllBytesAsync(source.LocalPath,ct);if(Hash(bytes)!=target.ExpectedSha256)throw new InvalidDataException("source corrupt");historical=bytes;etag="E2";RepairWrites++;return new(CloudPackageRepairStatus.Repaired,await InspectPackageAsync(game,"pkg-n",ct));}
-        public Task PutPackageAsync(SavePackageRecord package,CancellationToken ct=default)=>Task.CompletedTask;public Task PutCommitAsync(RemoteCommit commit,CancellationToken ct=default)=>Task.CompletedTask;public Task<SessionLease?> ReadLeaseAsync(Guid id,CancellationToken ct=default)=>Task.FromResult<SessionLease?>(null);public Task WriteLeaseAsync(SessionLease lease,CancellationToken ct=default)=>Task.CompletedTask;public Task<IReadOnlyList<string>> CollectGarbageAsync(Guid id,IReadOnlySet<string> retained,DateTimeOffset olderThan,CancellationToken ct=default){GcCalls++;return Task.FromResult<IReadOnlyList<string>>([]);}
+        public Task PutPackageAsync(SavePackageRecord package,CancellationToken ct=default){PutCalls++;if(package.PackageId=="pkg-n"){historical=File.ReadAllBytes(package.LocalPath);MissingHistorical=false;}return Task.CompletedTask;}public Task PutCommitAsync(RemoteCommit commit,CancellationToken ct=default)=>Task.CompletedTask;public Task<SessionLease?> ReadLeaseAsync(Guid id,CancellationToken ct=default)=>Task.FromResult<SessionLease?>(null);public Task WriteLeaseAsync(SessionLease lease,CancellationToken ct=default)=>Task.CompletedTask;public Task<IReadOnlyList<string>> CollectGarbageAsync(Guid id,IReadOnlySet<string> retained,DateTimeOffset olderThan,CancellationToken ct=default){GcCalls++;return Task.FromResult<IReadOnlyList<string>>([]);}
         private static RemoteCloudState Clone(RemoteCloudState value)=>JsonSerializer.Deserialize<RemoteCloudState>(JsonSerializer.Serialize(value))!;
     }
 }

@@ -676,8 +676,8 @@ public sealed class ResilientCloudEngine(
             var set=await repository.GetSaveSetAsync(candidate.GameId,paths.CurrentDeviceId,ct);
             if(set is null||!set.ResilientActivationVerified||string.IsNullOrWhiteSpace(set.CurrentCommitId))continue;
             if(await SkipDeletedHistoryAsync(set.GameId,ct))continue;
-            // Revalidate legacy terminal CAS failures once under the bounded recovery contract.
-            var gameId=set.GameId;var key="history:"+gameId;var baseRevision="history-cas-v2:"+await RepairRetryRevisionAsync(set.CurrentCommitId!,ct);
+            // Revalidate legacy terminal CAS failures once under the bounded recovery contract (v3: missing historical packages are rebuilt from the verified local copy).
+            var gameId=set.GameId;var key="history:"+gameId;var baseRevision="history-cas-v3:"+await RepairRetryRevisionAsync(set.CurrentCommitId!,ct);
             var verifiedRepair=autoRepair?.VerifiedRepairRevision(gameId);var previousRetry=await repairRetries.ReadAsync(key,ct);
             var revision=verifiedRepair is null?baseRevision:baseRevision+"|verified-repair:"+verifiedRepair;
             if(verifiedRepair is null&&previousRetry?.Revision.StartsWith(baseRevision+"|verified-repair:",StringComparison.Ordinal)==true)revision=previousRetry.Revision;

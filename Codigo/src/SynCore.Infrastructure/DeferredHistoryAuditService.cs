@@ -76,7 +76,11 @@ public sealed class DeferredHistoryAuditService(IImmutableCloudStore remote,IClo
                 {
                     if(await PackageMatchesAsync(commit,ct))continue;
                     repaired|=await TryRepairExactPackageAsync(state,commit,ct);
-                    if(!await PackageMatchesAsync(commit,ct))throw new InvalidDataException($"HistoryAudit rechazó el package histórico {commit.PackageId}.");
+                    if(await PackageMatchesAsync(commit,ct))continue;
+                    // A package that is truly absent from Drive (HTTP 404 / no managed item) is not corruption:
+                    // recreate it from the exact verified local copy instead of failing terminally.
+                    if(await TryRestoreMissingPackageAsync(commit,ct)){repaired=true;if(await PackageMatchesAsync(commit,ct))continue;}
+                    throw new InvalidDataException($"HistoryAudit rechazó el package histórico {commit.PackageId}.");
                 }
                 state=await RequireSameCurrentAsync(gameId,state,ct);state.HistoryAuditState=HistoryAuditStage.Verified;state.HistoryAuditTarget=target;state.HistoryAuditError=null;state.UpdatedUtc=DateTimeOffset.UtcNow;await remote.WriteStateAsync(state,ct);
                 state=await RequireSameCurrentAsync(gameId,state,ct);state.HistoryAuditedThrough=target;state.HistoryAuditState=HistoryAuditStage.Completed;state.HistoryAuditTarget=target;state.HistoryAuditError=null;state.UpdatedUtc=DateTimeOffset.UtcNow;await remote.WriteStateAsync(state,ct);
@@ -162,7 +166,30 @@ public sealed class DeferredHistoryAuditService(IImmutableCloudStore remote,IClo
             }
             await using var stream=await remote.OpenPackageAsync(commit.GameId,commit.PackageId,ct);var hash=Convert.ToHexString(await SHA256.HashDataAsync(stream,ct));return hash.Equals(commit.PackageHash,StringComparison.OrdinalIgnoreCase);
         }
-        catch(Exception ex)when(ex is FileNotFoundException or InvalidDataException or IOException){return false;}
+        catch(Exception ex)when(ex is FileNotFoundException or InvalidDataException or IOException or GoogleDriveApiException{StatusCode:System.Net.HttpStatusCode.NotFound}){return false;}
+    }
+
+    // Recreates a historical package that no longer exists remotely. Only a verified local copy whose
+    // identity and SHA-256 equal the published commit is used; PutPackageAsync is idempotent and
+    // verifies the upload by read-back, so nothing existing is ever overwritten.
+    private async Task<bool> TryRestoreMissingPackageAsync(RemoteCommit commit,CancellationToken ct)
+    {
+        if(remote is not ICloudPackageRepairStore inspector)return false;
+        var local=await repository.GetPackageAsync(commit.PackageId,ct);
+        if(local is not{Verified:true}||local.GameId!=commit.GameId||local.SaveSetId!=commit.SaveSetId||!local.PackageHash.Equals(commit.PackageHash,StringComparison.OrdinalIgnoreCase)||!File.Exists(local.LocalPath))return false;
+        try
+        {
+            CloudPackageObservation? observed;
+            try{observed=await inspector.InspectPackageAsync(commit.GameId,commit.PackageId,ct);}
+            catch(GoogleDriveApiException ex)when(ex.StatusCode==System.Net.HttpStatusCode.NotFound){observed=null;}
+            if(observed is not null)return false;// Present but different: handled by the strong-revision corruption repair.
+            // PackageHash is the SHA-256 of the whole package file, so equality also pins its manifest and identity.
+            string localHash;await using(var stream=new FileStream(local.LocalPath,FileMode.Open,FileAccess.Read,FileShare.Read,131072,FileOptions.Asynchronous|FileOptions.SequentialScan))localHash=Convert.ToHexString(await SHA256.HashDataAsync(stream,ct));
+            if(!localHash.Equals(commit.PackageHash,StringComparison.OrdinalIgnoreCase))return false;
+            await remote.PutPackageAsync(local,ct);
+            return true;
+        }
+        catch(Exception ex)when(ex is not OperationCanceledException){return false;}
     }
 
     private static bool MetadataMatches(RemoteCommit commit,IReadOnlyDictionary<string,string> metadata)
@@ -171,7 +198,7 @@ public sealed class DeferredHistoryAuditService(IImmutableCloudStore remote,IClo
     private async Task<bool> TryRepairExactPackageAsync(RemoteCloudState state,RemoteCommit commit,CancellationToken ct)
     {
         if(remote is not ICloudPackageRepairStore repairStore)return false;var local=await repository.GetPackageAsync(commit.PackageId,ct);if(local is not{Verified:true}||local.GameId!=commit.GameId||local.SaveSetId!=commit.SaveSetId||!local.PackageHash.Equals(commit.PackageHash,StringComparison.OrdinalIgnoreCase))return false;
-        var observed=await repairStore.InspectPackageAsync(commit.GameId,commit.PackageId,ct);if(observed is null)return false;var identity=new AutoRepairIdentity(commit.GameId,commit.SaveSetId,commit.CommitId,commit.ParentCommitId);var source=new AutoRepairSource(local.PackageId,identity,local.PackageHash,true,File.Exists(local.LocalPath),local.LocalPath);var target=new CloudPackageRepairTarget(commit.GameId,commit.SaveSetId,commit.PackageId,commit.CommitId,commit.ParentCommitId,commit.PackageHash,local.Size,observed.FileId,observed.ETag,observed.Sha256);var key=$"{commit.GameId:N}|{commit.SaveSetId:N}|{commit.CommitId}|{commit.PackageId}|History";var repairId=new Guid(SHA256.HashData(Encoding.UTF8.GetBytes(key)).AsSpan(0,16));var service=new RecoverableCorruptionAutoRepairService(journalDirectory,new CloudPackageAutoRepairBackend(repository,repairStore),RepairClock);var request=new AutoRepairRequest(repairId,AutoRepairTargetKind.History,identity,[source],CurrentHealthy:true,PackageTarget:target);await service.EnqueueAsync(request,ct);var result=await service.RepairAsync(request,ct);ct.ThrowIfCancellationRequested();if(result.Disposition==AutoRepairDisposition.RetryLater&&!result.RepairRequired)throw new CloudRepairDeferredException(result.Message);return result.Repaired||result.Disposition==AutoRepairDisposition.AlreadyHealthy;
+        CloudPackageObservation? observed;try{observed=await repairStore.InspectPackageAsync(commit.GameId,commit.PackageId,ct);}catch(GoogleDriveApiException ex)when(ex.StatusCode==System.Net.HttpStatusCode.NotFound){return false;}if(observed is null)return false;var identity=new AutoRepairIdentity(commit.GameId,commit.SaveSetId,commit.CommitId,commit.ParentCommitId);var source=new AutoRepairSource(local.PackageId,identity,local.PackageHash,true,File.Exists(local.LocalPath),local.LocalPath);var target=new CloudPackageRepairTarget(commit.GameId,commit.SaveSetId,commit.PackageId,commit.CommitId,commit.ParentCommitId,commit.PackageHash,local.Size,observed.FileId,observed.ETag,observed.Sha256);var key=$"{commit.GameId:N}|{commit.SaveSetId:N}|{commit.CommitId}|{commit.PackageId}|History";var repairId=new Guid(SHA256.HashData(Encoding.UTF8.GetBytes(key)).AsSpan(0,16));var service=new RecoverableCorruptionAutoRepairService(journalDirectory,new CloudPackageAutoRepairBackend(repository,repairStore),RepairClock);var request=new AutoRepairRequest(repairId,AutoRepairTargetKind.History,identity,[source],CurrentHealthy:true,PackageTarget:target);await service.EnqueueAsync(request,ct);var result=await service.RepairAsync(request,ct);ct.ThrowIfCancellationRequested();if(result.Disposition==AutoRepairDisposition.RetryLater&&!result.RepairRequired)throw new CloudRepairDeferredException(result.Message);return result.Repaired||result.Disposition==AutoRepairDisposition.AlreadyHealthy;
     }
 
     private async Task<RemoteCloudState> RequireSameCurrentAsync(Guid gameId,RemoteCloudState expected,CancellationToken ct){var current=await remote.ReadStateAsync(gameId,ct)??throw new InvalidDataException("HistoryAudit perdió el estado remoto.");if(current.GameId!=gameId||current.SaveSetId!=expected.SaveSetId||current.CurrentCommitId!=expected.CurrentCommitId||current.CurrentPackageId!=expected.CurrentPackageId||current.PreviousCommitId!=expected.PreviousCommitId||current.PreviousPackageId!=expected.PreviousPackageId)throw new IOException("La identidad Current/Previous cambió durante HistoryAudit; la obligación se reagrupará.");return current;}
