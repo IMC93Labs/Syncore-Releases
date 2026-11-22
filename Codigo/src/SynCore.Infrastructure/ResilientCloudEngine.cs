@@ -451,6 +451,9 @@ public sealed class ResilientCloudEngine(
             var remoteChangedDuringPreparation=!string.Equals(prior?.CurrentCommitId,baseState?.CurrentCommitId,StringComparison.Ordinal)&&!string.Equals(prior?.CurrentCommitId,commit.CommitId,StringComparison.Ordinal);
             if(remoteChangedDuringPreparation||!IsDescendantOrSame(commit.CommitId,prior?.CurrentCommitId,commits))
             {
+                // The remote head vanished while uploading (state deleted or reset elsewhere): there is nothing to compare
+                // against, so keep the sealed generation and retry instead of dereferencing a missing head.
+                if(prior?.CurrentCommitId is null)throw new IOException("El estado remoto desapareció durante la subida; la generación local se conserva y se reintentará.");
                 // The candidate package remains available for the normal conflict flow, but its
                 // auxiliary manual-recovery staging must never be promoted after genealogy moved.
                 // Best-effort cleanup is deliberately non-authoritative: a failed cleanup cannot

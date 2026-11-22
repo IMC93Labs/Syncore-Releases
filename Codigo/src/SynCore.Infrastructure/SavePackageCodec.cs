@@ -33,7 +33,7 @@ public sealed class SavePackageCodec
                     }
                     var injected=false;foreach(var file in Directory.EnumerateFiles(snapshotRoot,"*",SearchOption.AllDirectories).Order(StringComparer.OrdinalIgnoreCase))
                     {
-                        ct.ThrowIfCancellationRequested();EnsureNotReparse(file);var relative=NormalizeRelative(snapshotRoot,file);ValidateRelativePath(relative);var info=new FileInfo(file);if(info.Length<0||entries.Count>=MaxEntries)throw new InvalidDataException("El snapshot excede los límites seguros del paquete.");var compression=StoredExtensions.Contains(info.Extension)?CompressionLevel.NoCompression:CompressionLevel.Fastest;var zipEntry=archive.CreateEntry("data/"+relative,compression);zipEntry.LastWriteTime=ZipEpoch;using var hash=IncrementalHash.CreateHash(HashAlgorithmName.SHA256);await using var source=new FileStream(file,FileMode.Open,FileAccess.Read,FileShare.Read,131072,FileOptions.Asynchronous|FileOptions.SequentialScan);await using var target=zipEntry.Open();var buffer=new byte[131072];long copied=0;int read;while((read=await source.ReadAsync(buffer,ct))>0){hash.AppendData(buffer,0,read);await target.WriteAsync(buffer.AsMemory(0,read),ct);copied+=read;}if(copied!=info.Length)throw new IOException("El archivo cambió durante el empaquetado.");entries.Add(new(relative,copied,Convert.ToHexString(hash.GetHashAndReset())));if(!injected&&duringWrite is not null){injected=true;await duringWrite(ct);}
+                        ct.ThrowIfCancellationRequested();EnsureNotReparse(file);var relative=NormalizeRelative(snapshotRoot,file);ValidateRelativePath(relative);var info=new FileInfo(file);if(info.Length<0||entries.Count>=MaxEntries)throw new InvalidDataException("El snapshot excede los límites seguros del paquete.");var compression=StoredExtensions.Contains(info.Extension)?CompressionLevel.NoCompression:CompressionLevel.Fastest;var zipEntry=archive.CreateEntry("data/"+relative,compression);zipEntry.LastWriteTime=PackageTimestamp(info.LastWriteTimeUtc);using var hash=IncrementalHash.CreateHash(HashAlgorithmName.SHA256);await using var source=new FileStream(file,FileMode.Open,FileAccess.Read,FileShare.Read,131072,FileOptions.Asynchronous|FileOptions.SequentialScan);await using var target=zipEntry.Open();var buffer=new byte[131072];long copied=0;int read;while((read=await source.ReadAsync(buffer,ct))>0){hash.AppendData(buffer,0,read);await target.WriteAsync(buffer.AsMemory(0,read),ct);copied+=read;}if(copied!=info.Length)throw new IOException("El archivo cambió durante el empaquetado.");entries.Add(new(relative,copied,Convert.ToHexString(hash.GetHashAndReset())));if(!injected&&duringWrite is not null){injected=true;await duringWrite(ct);}
                     }
                     var manifest=new SavePackageManifest{GameId=gameId,SaveSetId=saveSetId,DeviceId=deviceId,PackageId=packageId,CommitId=commitId,ParentCommitId=parentCommitId,OperationId=operationId,CreatedUtc=created,Entries=entries.OrderBy(value=>value.RelativePath,StringComparer.Ordinal).ToList(),FileCount=entries.Count(value=>!value.IsDirectory),TotalBytes=entries.Where(value=>!value.IsDirectory).Sum(value=>value.Size)};manifest.ManifestHash=CalculateManifestHash(manifest);var manifestEntry=archive.CreateEntry("manifest.json",CompressionLevel.Fastest);manifestEntry.LastWriteTime=ZipEpoch;await using var manifestStream=manifestEntry.Open();await JsonSerializer.SerializeAsync(manifestStream,manifest,JsonOptions,ct);
                 }
@@ -79,12 +79,27 @@ public sealed class SavePackageCodec
                 if(declared.IsDirectory){Directory.CreateDirectory(target);EnsurePlainExtractionPath(destination,target);continue;}
                 Directory.CreateDirectory(Path.GetDirectoryName(target)!);EnsurePlainExtractionPath(destination,target);
                 var entry=archive.GetEntry("data/"+declared.RelativePath)??throw new InvalidDataException("Entrada ausente.");
-                await using var source=entry.Open();await using var output=new FileStream(target,FileMode.CreateNew,FileAccess.Write,FileShare.None,131072,FileOptions.Asynchronous|FileOptions.WriteThrough);
-                await source.CopyToAsync(output,ct);await output.FlushAsync(ct);output.Flush(true);
+                await using(var source=entry.Open())await using(var output=new FileStream(target,FileMode.CreateNew,FileAccess.Write,FileShare.None,131072,FileOptions.Asynchronous|FileOptions.WriteThrough))
+                {await source.CopyToAsync(output,ct);await output.FlushAsync(ct);output.Flush(true);}
+                RestoreTimestamp(target,entry.LastWriteTime);
             }
             return validation.Manifest;
         }
         catch{try{if(Directory.Exists(destination))Directory.Delete(destination,true);}catch{}throw;}
+    }
+
+    // Entries keep the file's modification time (ZIP resolution: 2 s). Content hashes and the manifest ignore it, so
+    // verification is unaffected; older packages carry the 1980 epoch and are restored without a timestamp.
+    private static DateTimeOffset PackageTimestamp(DateTime lastWriteUtc)
+    {
+        var value=new DateTimeOffset(DateTime.SpecifyKind(lastWriteUtc,DateTimeKind.Utc));
+        return value<ZipEpoch?ZipEpoch:value>new DateTimeOffset(2107,12,31,0,0,0,TimeSpan.Zero)?new DateTimeOffset(2107,12,31,0,0,0,TimeSpan.Zero):value;
+    }
+    private static void RestoreTimestamp(string path,DateTimeOffset stamp)
+    {
+        // The writer stores UTC clock fields (independent of the PC's time zone), so read the fields back as UTC.
+        var utc=DateTime.SpecifyKind(stamp.DateTime,DateTimeKind.Utc);if(utc<new DateTime(1981,1,1,0,0,0,DateTimeKind.Utc))return;
+        try{File.SetLastWriteTimeUtc(path,utc);}catch(Exception ex)when(ex is IOException or UnauthorizedAccessException or ArgumentOutOfRangeException){}
     }
 
     private static void EnsurePlainExtractionPath(string root,string target)
@@ -119,7 +134,7 @@ public sealed class SavePackageCodec
         if(value.FileCount!=files.Count||value.TotalBytes!=total||!CalculateManifestHash(value).Equals(value.ManifestHash,StringComparison.OrdinalIgnoreCase))throw new InvalidDataException("Manifest inconsistente.");
     }
     private static bool IsHash(string? value)=>value is {Length:64}&&value.All(Uri.IsHexDigit);
-    public static void ValidateRelativePath(string value){if(string.IsNullOrWhiteSpace(value)||value.Length>1024||Path.IsPathFullyQualified(value)||value.StartsWith('/')||value.Contains('\\')||value.Split('/').Any(segment=>segment is "" or "." or ".."||segment.EndsWith(' ')||segment.EndsWith('.')||segment.IndexOfAny(Path.GetInvalidFileNameChars())>=0||Reserved.Contains(segment.Split('.')[0])))throw new InvalidDataException("Ruta de paquete insegura.");}
+    public static void ValidateRelativePath(string value){if(string.IsNullOrWhiteSpace(value)||value.Length>1024||Path.IsPathFullyQualified(value)||value.StartsWith('/')||value.Contains('\\')||value.Split('/').Any(segment=>segment is "" or "." or ".."||segment.EndsWith(' ')||segment.EndsWith('.')||segment.IndexOfAny(Path.GetInvalidFileNameChars())>=0||Reserved.Contains(segment.Split('.')[0])))throw new InvalidDataException("Ruta de paquete insegura (nombre no admitido por Windows, reservado o demasiado largo): "+value);}
     private static string NormalizeRelative(string root,string path){var value=Path.GetRelativePath(root,path).Replace('\\','/');ValidateRelativePath(value.TrimEnd('/'));return value;}
     private static void EnsureNoReparsePoints(string root){EnsureNotReparse(root);foreach(var path in Directory.EnumerateFileSystemEntries(root,"*",SearchOption.AllDirectories))EnsureNotReparse(path);}
     private static void EnsureNotReparse(string path){if((File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0)throw new InvalidDataException("El snapshot contiene un reparse point inesperado.");}
