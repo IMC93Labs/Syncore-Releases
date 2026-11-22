@@ -25,7 +25,7 @@ public sealed class PublicReleaseUpdaterV100Tests:IDisposable
     [InlineData("minimumUpdaterVersion")]
     public void MissingRequiredSetupFieldIsControlledJsonError(string field)
     {
-        var values=JsonSerializer.Deserialize<Dictionary<string,JsonElement>>(Manifest("2.3.0",new string('A',64)))!;values.Remove(field);
+        var values=JsonSerializer.Deserialize<Dictionary<string,JsonElement>>(Manifest("2.4.0",new string('A',64)))!;values.Remove(field);
         var error=Assert.Throws<JsonException>(()=>PublicReleaseUpdater.ParseInstallerManifest(JsonSerializer.Serialize(values)));
         Assert.Contains(field,error.Message);Assert.IsNotType<KeyNotFoundException>(error);
     }
@@ -47,18 +47,18 @@ public sealed class PublicReleaseUpdaterV100Tests:IDisposable
         var sha=Convert.ToHexString(SHA256.HashData(bytes));
         var updater=CreateUpdater(new()
         {
-            ["https://api.github.com/repos/IMC93Labs/Syncore-Releases/releases"]=Json(Releases("v2.3.0",sha)),
-            ["https://download.example/update.json"]=Json(Manifest("2.3.0",sha)),
-            ["https://download.example/SynCore-Setup-v2.3.0.exe"]=Bin(bytes)
+            ["https://api.github.com/repos/IMC93Labs/Syncore-Releases/releases"]=Json(Releases("v2.4.0",sha)),
+            ["https://download.example/update.json"]=Json(Manifest("2.4.0",sha)),
+            ["https://download.example/SynCore-Setup-v2.4.0.exe"]=Bin(bytes)
         });
 
         var result=await updater.CheckAsync(true);
 
         Assert.True(result.IsAvailable);
-        Assert.Equal("Actualización disponible: 2.3.0",result.Message);
-        Assert.Equal("2.3.0",result.Manifest!.Version);
-        Assert.Equal("SynCore-Setup-v2.3.0.exe",result.Manifest.Asset);
-        Assert.Equal(new Uri("https://download.example/SynCore-Setup-v2.3.0.exe"),result.AssetUri);
+        Assert.Equal("Actualización disponible: 2.4.0",result.Message);
+        Assert.Equal("2.4.0",result.Manifest!.Version);
+        Assert.Equal("SynCore-Setup-v2.4.0.exe",result.Manifest.Asset);
+        Assert.Equal(new Uri("https://download.example/SynCore-Setup-v2.4.0.exe"),result.AssetUri);
     }
 
     [Fact]
@@ -66,17 +66,17 @@ public sealed class PublicReleaseUpdaterV100Tests:IDisposable
     {
         var bytes=Encoding.UTF8.GetBytes("public exe");
         var sha=Convert.ToHexString(SHA256.HashData(bytes));
-        var releases="["+Release("v9.0.0",draft:true,prerelease:false)+","+Release("v8.0.0",draft:false,prerelease:true)+","+Release("v2.3.0",draft:false,prerelease:false)+"]";
+        var releases="["+Release("v9.0.0",draft:true,prerelease:false)+","+Release("v8.0.0",draft:false,prerelease:true)+","+Release("v2.4.0",draft:false,prerelease:false)+"]";
         var updater=CreateUpdater(new()
         {
             ["https://api.github.com/repos/IMC93Labs/Syncore-Releases/releases"]=Json(releases),
-            ["https://download.example/update.json"]=Json(Manifest("2.3.0",sha))
+            ["https://download.example/update.json"]=Json(Manifest("2.4.0",sha))
         });
 
         var result=await updater.CheckAsync(true);
 
         Assert.True(result.IsAvailable);
-        Assert.Equal("2.3.0",result.Manifest!.Version);
+        Assert.Equal("2.4.0",result.Manifest!.Version);
     }
 
     [Fact]
@@ -135,10 +135,10 @@ public sealed class PublicReleaseUpdaterV100Tests:IDisposable
     [Fact]
     public async Task IncompleteManifestIsRejectedAndManualUiLeavesCheckingState()
     {
-        var incomplete=JsonSerializer.Deserialize<Dictionary<string,JsonElement>>(Manifest("2.3.0",new string('A',64)))!;incomplete.Remove("productVersion");
+        var incomplete=JsonSerializer.Deserialize<Dictionary<string,JsonElement>>(Manifest("2.4.0",new string('A',64)))!;incomplete.Remove("productVersion");
         var updater=CreateUpdater(new()
         {
-            ["https://api.github.com/repos/IMC93Labs/Syncore-Releases/releases"]=Json(Releases("v2.3.0",new string('A',64))),
+            ["https://api.github.com/repos/IMC93Labs/Syncore-Releases/releases"]=Json(Releases("v2.4.0",new string('A',64))),
             ["https://download.example/update.json"]=Json(JsonSerializer.Serialize(incomplete))
         });
         var viewModel=new SynCore.App.MainViewModel(true,validationUpdater:updater);
@@ -151,10 +151,10 @@ public sealed class PublicReleaseUpdaterV100Tests:IDisposable
     [Fact]
     public async Task LegacyPortableManifestAndZipAreNeverSelectedByPublicUpdater()
     {
-        var legacy=$@"{{""schemaVersion"":2,""version"":""2.3.0"",""channel"":""stable"",""asset"":""GameSyncHub-win-x64.zip"",""sha256"":""{new string('A',64)}"",""minimumUpdaterVersion"":""1.0.0""}}";
+        var legacy=$@"{{""schemaVersion"":2,""version"":""2.4.0"",""channel"":""stable"",""asset"":""GameSyncHub-win-x64.zip"",""sha256"":""{new string('A',64)}"",""minimumUpdaterVersion"":""1.0.0""}}";
         var updater=CreateUpdater(new()
         {
-            ["https://api.github.com/repos/IMC93Labs/Syncore-Releases/releases"]=Json("["+ReleaseWithoutManifest("v2.3.0")+"]"),
+            ["https://api.github.com/repos/IMC93Labs/Syncore-Releases/releases"]=Json("["+ReleaseWithoutManifest("v2.4.0")+"]"),
             ["https://download.example/update.json"]=Json(legacy)
         });
         var result=await updater.CheckAsync(true);
@@ -182,15 +182,15 @@ public sealed class PublicReleaseUpdaterV100Tests:IDisposable
         var handler=new MapHandler(new()
         {
             ["https://api.github.com/repos/IMC93Labs/Syncore-Releases/releases"]=RateLimited(HttpStatusCode.Forbidden),
-            [PublicReleaseUpdater.LatestManifestUrl]=Json(Manifest("2.3.0",sha))
+            [PublicReleaseUpdater.LatestManifestUrl]=Json(Manifest("2.4.0",sha))
         });
         var updater=new PublicReleaseUpdater(new HttpClient(handler),new MemorySettings(),testUpdatesRoot);
 
         var result=await updater.CheckAsync(true);
 
         Assert.True(result.IsAvailable);
-        Assert.Equal("2.3.0",result.Manifest!.Version);
-        Assert.Equal(new Uri("https://github.com/IMC93Labs/Syncore-Releases/releases/download/v2.3.0/SynCore-Setup-v2.3.0.exe"),result.AssetUri);
+        Assert.Equal("2.4.0",result.Manifest!.Version);
+        Assert.Equal(new Uri("https://github.com/IMC93Labs/Syncore-Releases/releases/download/v2.4.0/SynCore-Setup-v2.4.0.exe"),result.AssetUri);
         Assert.Equal(1,handler.Calls[PublicReleaseUpdater.LatestManifestUrl]);
     }
 
@@ -201,13 +201,13 @@ public sealed class PublicReleaseUpdaterV100Tests:IDisposable
         var updater=CreateUpdater(new()
         {
             ["https://api.github.com/repos/IMC93Labs/Syncore-Releases/releases"]=new(HttpStatusCode.TooManyRequests),
-            [PublicReleaseUpdater.LatestManifestUrl]=Json(Manifest("2.3.0",sha))
+            [PublicReleaseUpdater.LatestManifestUrl]=Json(Manifest("2.4.0",sha))
         });
 
         var result=await updater.CheckAsync(true);
 
         Assert.True(result.IsAvailable);
-        Assert.Equal("2.3.0",result.Manifest!.Version);
+        Assert.Equal("2.4.0",result.Manifest!.Version);
     }
 
     [Fact]
@@ -276,8 +276,8 @@ public sealed class PublicReleaseUpdaterV100Tests:IDisposable
     {
         var root=Path.Combine(Path.GetTempPath(),"GameSyncHubUpdaterTests",Guid.NewGuid().ToString("N"));
         var bytes=Encoding.UTF8.GetBytes("tampered");
-        var asset=PublicReleaseUpdater.SetupAssetName("2.3.0");var updater=CreateUpdater(new(){[$"https://download.example/{asset}"]=Bin(bytes)},root);
-        var result=UpdateCheckResult.Available(SetupManifest("2.3.0",new string('B',64),asset,bytes.Length),new($"https://download.example/{asset}"),new("https://github.com/IMC93Labs/Syncore-Releases/releases/tag/v2.3.0"),null);
+        var asset=PublicReleaseUpdater.SetupAssetName("2.4.0");var updater=CreateUpdater(new(){[$"https://download.example/{asset}"]=Bin(bytes)},root);
+        var result=UpdateCheckResult.Available(SetupManifest("2.4.0",new string('B',64),asset,bytes.Length),new($"https://download.example/{asset}"),new("https://github.com/IMC93Labs/Syncore-Releases/releases/tag/v2.4.0"),null);
 
         var download=await updater.DownloadAsync(result);
 

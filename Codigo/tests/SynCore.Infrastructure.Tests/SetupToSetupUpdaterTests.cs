@@ -23,7 +23,7 @@ public sealed class SetupToSetupUpdaterTests
     [Fact] public void ExactStableManifestIsAccepted()=>Assert.Null(Validate());
     [Fact] public void WrongAssetNameIsRejected()=>Assert.Contains("Asset",Validate(asset:"GameSyncHub-Other.exe"));
     [Fact] public void DraftAndPrereleaseAreExcludedByReleasePolicy(){var releases=new[]{Release(draft:true),Release(pre:true)};Assert.All(releases,r=>Assert.True(r.Draft||r.Prerelease));}
-    [Fact] public async Task StableSuperiorReleaseIsAvailable(){var updater=Updater("2.3.0");var result=await updater.CheckAsync(true);Assert.True(result.IsAvailable);Assert.Equal("SynCore-Setup-v2.3.0.exe",result.Manifest!.Asset);}
+    [Fact] public async Task StableSuperiorReleaseIsAvailable(){var updater=Updater("2.4.0");var result=await updater.CheckAsync(true);Assert.True(result.IsAvailable);Assert.Equal("SynCore-Setup-v2.4.0.exe",result.Manifest!.Asset);}
     [Fact] public async Task SameVersionIsLatest(){var result=await Updater(AppVersionInfo.Version).CheckAsync(true);Assert.False(result.IsAvailable);Assert.Equal(PublicReleaseUpdater.LatestVersionMessage,result.Message);}
     [Fact] public async Task DraftReleaseIsIgnored(){var result=await Updater("1.1.1",true).CheckAsync(true);Assert.False(result.IsAvailable);}
     [Fact] public void LoopbackFeedRequiresExplicitMode(){var uri=new Uri("http://127.0.0.1:8765/releases");Assert.True(PublicReleaseUpdater.IsLoopbackFeed(uri));Assert.Throws<ArgumentException>(()=>new PublicReleaseUpdater(new HttpClient(),new MemorySettings(),Path.GetTempPath(),new Uri("http://example.com/releases"),true));}
