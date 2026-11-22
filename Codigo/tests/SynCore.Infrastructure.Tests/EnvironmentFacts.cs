@@ -30,6 +30,13 @@ internal static class EnvironmentProbe
         }
         catch(Exception ex){return "No se pudo comprobar el soporte de junctions: "+ex.Message;}
     });
+    private static readonly Lazy<string?> releaseApp=new(()=>
+    {
+        var directory=new DirectoryInfo(AppContext.BaseDirectory);
+        while(directory is not null&&!Directory.Exists(Path.Combine(directory.FullName,"src","SynCore.App")))directory=directory.Parent;
+        return directory is not null&&File.Exists(Path.Combine(directory.FullName,"src/SynCore.App/bin/Release/net8.0-windows10.0.26100.0/win-x64/SynCore.exe"))?null:"Falta compilar SynCore.App en Release (win-x64).";
+    });
+    internal static string? ReleaseAppMissing=>releaseApp.Value;
     internal static string? Dlss5Missing=>dlss5.Value;
     internal static string? JunctionUnsupported=>junction.Value;
 }
@@ -37,3 +44,4 @@ internal static class EnvironmentProbe
 public sealed class Dlss5BackendFactAttribute:FactAttribute{public Dlss5BackendFactAttribute(){Skip=EnvironmentProbe.Dlss5Missing;}}
 public sealed class Dlss5BackendTheoryAttribute:TheoryAttribute{public Dlss5BackendTheoryAttribute(){Skip=EnvironmentProbe.Dlss5Missing;}}
 public sealed class JunctionFactAttribute:FactAttribute{public JunctionFactAttribute(){Skip=EnvironmentProbe.JunctionUnsupported;}}
+public sealed class ReleaseAppFactAttribute:FactAttribute{public ReleaseAppFactAttribute(){Skip=EnvironmentProbe.ReleaseAppMissing;}}

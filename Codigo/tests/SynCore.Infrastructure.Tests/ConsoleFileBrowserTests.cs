@@ -82,7 +82,7 @@ public sealed class ConsoleFileBrowserTests
         await backend.SaveAsync();var preference=new ConsoleFileBrowser(config);await preference.LoadAsync();Assert.False(preference.Preferences.Grid);Assert.True(preference.Preferences.Descending);Assert.Contains(folder,preference.Preferences.Favorites);
         view.HandleAction(ConsoleAction.Accept);await PumpUntil(()=>view.CurrentLocation==folder);Assert.Equal(0,view.VisibleCount);view.HandleAction(ConsoleAction.Back);await PumpUntil(()=>view.CurrentLocation==root&&view.VisibleCount==1);host.Close();
     });
-    [Fact] public void ExecutableIconsAreExtractedAsFrozenImagesWithoutRunningTheFile()=>WpfTestHost.Run(async()=>
+    [ReleaseAppFact] public void ExecutableIconsAreExtractedAsFrozenImagesWithoutRunningTheFile()=>WpfTestHost.Run(async()=>
     {
         var dir=new DirectoryInfo(AppContext.BaseDirectory);while(dir is not null&&!File.Exists(Path.Combine(dir.FullName,"VERSION")))dir=dir.Parent;
         var executable=Path.Combine(dir!.FullName,"src/SynCore.App/bin/Release/net8.0-windows10.0.26100.0/win-x64/SynCore.exe");
