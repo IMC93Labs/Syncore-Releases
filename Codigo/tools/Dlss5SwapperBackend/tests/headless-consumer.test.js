@@ -48,3 +48,18 @@ test('readback timeout does not report command flag as enabled or runtime active
  bridge.status={epoch:1,nrAvailable:true,nrTools:[{id:103,kind:1,min:0,max:1,available:true,value:0}]};
  await assert.rejects(bridge.set(true,100),/Readback timeout/);assert.equal(bridge.status.nrTools[0].value,0);
 });
+
+test('set waits for the status stream to come back after the Feeder opens its session, but never commands a stale consumer',async t=>{
+ const f=fixture();t.after(f.clean);const bridge=await new HeadlessBridge().open(path.join(f.root,'fresh-wait'));t.after(()=>bridge.close());
+ const socket=net.connect(bridge.pipeName);t.after(()=>socket.destroy());await new Promise(r=>socket.once('connect',r));
+ while(!bridge.client)await new Promise(r=>setTimeout(r,5));
+ const status={epoch:1,nrAvailable:true,nrTools:[{id:103,kind:1,min:0,max:1,available:true,value:0}]};
+ // Stale at first, fresh after 300 ms: the command is sent (and then times out waiting for a readback, which this fixture never gives).
+ bridge.status=status;bridge.lastStatusAt=Date.now()-10000;setTimeout(()=>{bridge.lastStatusAt=Date.now();},300);
+ const started=Date.now();await assert.rejects(bridge.set(true,100,{freshWait:2000}),/Readback timeout/);assert.ok(Date.now()-started>=250);
+ // Never fresh: still refused, after the wait.
+ bridge.lastStatusAt=Date.now()-10000;const waited=Date.now();
+ await assert.rejects(bridge.set(true,100,{freshWait:400}),/No live consumer/);assert.ok(Date.now()-waited>=350);
+ // Default behaviour is unchanged: refused immediately.
+ const immediate=Date.now();await assert.rejects(bridge.set(true,100),/No live consumer/);assert.ok(Date.now()-immediate<200);
+});

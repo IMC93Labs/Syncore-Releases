@@ -40,8 +40,13 @@ class HeadlessBridge {
     await new Promise((r,j)=>{this.server.once('error',j);this.server.listen(this.pipeName,r);});
     fs.writeFileSync(this.endpoint,this.token+'\n'+this.secret,{mode:0o600});return this;
   }
-  async set(enabled,timeout=3000){
-    if(!this.client||!this.status?.nrAvailable||Date.now()-this.lastStatusAt>3000||(this.session&&!this.proof))throw Error('No live consumer');
+  // freshWait: right after the Feeder is switched on its first frame opens the D3D12/NGX session on the render thread,
+  // which can silence the consumer's status stream for several seconds. Wait for it to come back (still requiring a fresh,
+  // attested status before any command is sent) instead of failing and rolling back a perfectly healthy activation.
+  async set(enabled,timeout=3000,{freshWait=0}={}){
+    const live=()=>this.client&&this.status?.nrAvailable&&!(Date.now()-this.lastStatusAt>3000)&&!(this.session&&!this.proof);
+    for(const limit=Date.now()+freshWait;!live()&&Date.now()<limit;)await new Promise(r=>setTimeout(r,50));
+    if(!live())throw Error('No live consumer');
     const before=this.serial;this.client.write(protocol.command(this.status,{epoch:this.status.epoch,id:103,kind:1,value:enabled?1:0}));
     const deadline=Date.now()+timeout;
     while(Date.now()<deadline){if(!this.client)throw Error('Runtime disconnected');if(this.serial>before&&this.status.nrTools?.find(t=>t.id===103)?.value===(enabled?1:0))return this.status;await new Promise(r=>setTimeout(r,25));}
@@ -69,11 +74,13 @@ async function setFeeder(gameDir,manifest,receipt,enabled,{timeout=10000,acknowl
   if(acknowledge)await acknowledge(enabled); // Test dependency only, never supplied over IPC.
   while(Date.now()-started<timeout){
     if(fs.existsSync(log)){
-      const stat=fs.statSync(log);if(stat.mtimeMs>=started){const fd=fs.openSync(log,'r');try{
+      // The Feeder keeps writing this log: Windows may refuse a read for a moment (EBUSY/EPERM/EACCES). Try again on the next tick.
+      let stat,fd;try{stat=fs.statSync(log);if(stat.mtimeMs>=started)fd=fs.openSync(log,'r');}catch(error){if(!['EBUSY','EPERM','EACCES','ENOENT'].includes(error.code))throw error;stat=null;fd=undefined;}
+      if(stat&&fd!==undefined){try{
         const offset=stat.size<before?Math.max(0,stat.size-65536):Math.max(before,stat.size-65536);
         const size=Math.min(stat.size-offset,65536),buffer=Buffer.alloc(size);fs.readSync(fd,buffer,0,size,offset);
         if(new RegExp('config: enabled=1 mode='+mode+'\\b').test(buffer.toString()))return {requested:enabled,controlReadback:true,active:false,confirmed:false};
-      }finally{fs.closeSync(fd);}}
+      }catch(error){if(!['EBUSY','EPERM','EACCES'].includes(error.code))throw error;}finally{fs.closeSync(fd);}}
     }await new Promise(r=>setTimeout(r,100));
   }throw Object.assign(Error('No se confirmó el cfg reload'),{code:'ReadbackTimeout'});
 }

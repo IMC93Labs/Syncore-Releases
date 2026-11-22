@@ -237,7 +237,7 @@ function createEngine(options = {}) {
         // Enable feed before consumer; disable consumer before suspending feed.
         if(enabled&&manifest.route==='feeder')await liveControl.setFeeder(dir,manifest,receipt,true);
         if(enabled&&manifest.nativeMirror)await nativeMirror.setSource(dir,manifest,receipt,true);
-        let status;try{status=await bridge.set(enabled,10000);}catch(e){if(enabled&&manifest.route==='feeder')try{await liveControl.setFeeder(dir,manifest,receipt,false);}catch{}if(manifest.nativeMirror)try{await nativeMirror.setSource(dir,manifest,receipt,false);await bridge.set(false);}catch{}throw e;}
+        let status;try{status=await bridge.set(enabled,10000,{freshWait:enabled?15000:3000});}catch(e){if(enabled&&manifest.route==='feeder')try{await liveControl.setFeeder(dir,manifest,receipt,false);}catch{}if(manifest.nativeMirror)try{await nativeMirror.setSource(dir,manifest,receipt,false);await bridge.set(false);}catch{}throw e;}
         if(!enabled&&manifest.route==='feeder')await liveControl.setFeeder(dir,manifest,receipt,false);
         if(!enabled&&manifest.nativeMirror)await nativeMirror.setSource(dir,manifest,receipt,false);
         return {commandAccepted:true,settingEnabled:status.nrTools.find(t=>t.id===103).value===1,runtimeActive:false,requested:enabled,controlReadback:true,controlSerial:bridge.serial,sessionVerified:!!bridge.proof,session:bridge.evidence(),active:false,confirmed:false,simulated:false};
