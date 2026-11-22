@@ -36,7 +36,7 @@ public sealed class CloudReliabilityPerformanceTests:IDisposable
         if(unsafeCase=="hash"){var op=Assert.Single(await a.Repo.GetIncompleteOperationsAsync());await File.WriteAllTextAsync(Path.Combine(a.Paths.CloudPackageDirectory,op.OperationId.ToString("N")+".gshpack"),"corrupt-probe");}
         if(unsafeCase=="missing")foreach(var item in r.Meter.Inner.Items.Where(i=>i.AppProperties.GetValueOrDefault("gshType")=="cloud-state").ToArray())await r.Meter.Inner.DeleteAsync(item.Id);
         if(unsafeCase=="auth")r.Meter.AlwaysError=new GoogleDriveApiException(SaveSyncErrorCode.AccessRevoked,"revoked",System.Net.HttpStatusCode.Forbidden);
-        var restarted=new ResilientCloudEngine(a.Repo,new(a.Paths),new(),new(),r.Store,a.Paths,new AuditTrailService(a.Paths,a.Db),repairClock:clock);
+        var restarted=EngineTestExtensions.WithShortLease(new ResilientCloudEngine(a.Repo,new(a.Paths),new(),new(),r.Store,a.Paths,new AuditTrailService(a.Paths,a.Db),repairClock:clock));
         r.Meter.Reset();await restarted.RecoverAsync();await restarted.ProcessRemoteQueueAsync();var pendingAfter=(await a.Repo.GetIncompleteOperationsAsync()).Count;set=(await a.Repo.GetSaveSetAsync(game,a.Paths.CurrentDeviceId))!;
         Assert.Equal("preserve-offline-progress",await File.ReadAllTextAsync(Path.Combine(a.Active,"slot.sav")));if(pendingAfter>0){Assert.True(set.HasLocalChanges);Assert.NotEqual(CloudEngineState.Synced,set.State);}
         var output=Environment.GetEnvironmentVariable("SYNCORE_CLOUD_LAB_OUTPUT");if(!string.IsNullOrWhiteSpace(output)){Directory.CreateDirectory(output);await File.WriteAllTextAsync(Path.Combine(output,(legacy?"legacy-":"")+(unsafeCase is null?"":unsafeCase+"-")+"six-offline-recovery-policy.json"),JsonSerializer.Serialize(new{Failures=6,Legacy=legacy,Case=unsafeCase??"safe",ClockSimulated=true,NetworkSimulated=true,PendingBefore=pendingBefore,PendingAfter=pendingAfter,RecoveredAutomatically=pendingAfter==0,LocalPreserved=true,QueueAndStateAgree=true,RecoveryApiCalls=r.Meter.Calls},new JsonSerializerOptions{WriteIndented=true}));}
@@ -98,7 +98,7 @@ public sealed class CloudReliabilityPerformanceTests:IDisposable
         var active=Directory.CreateDirectory(Path.Combine(paths.Root,"active")).FullName;
         await File.WriteAllTextAsync(Path.Combine(active,"slot.sav"),"seed");
         await repo.UpsertSaveSetAsync(new(){Id=CloudIdentity.SaveSetId(game),GameId=game,DeviceId=paths.CurrentDeviceId,HasValidLocalCopy=true,State=CloudEngineState.LocalReady,Sources=[new(){SaveSetId=CloudIdentity.SaveSetId(game),OriginalPath=active,ActivePath=active,Verified=true}]});
-        return new(paths,db,repo,new(repo,new(paths),new(),new(),store,paths,new AuditTrailService(paths,db)),active);
+        return new(paths,db,repo,EngineTestExtensions.WithShortLease(new ResilientCloudEngine(repo,new(paths),new(),new(),store,paths,new AuditTrailService(paths,db))),active);
     }
     private static async Task Finish(Device d,Guid game)
     {
@@ -120,7 +120,7 @@ public sealed class CloudReliabilityPerformanceTests:IDisposable
     {
         var game=Guid.NewGuid();var r=await Remote(game,"reauthorize-store");var a=await Create("reauthorize-A",game,r.Store);
         Assert.True((await a.Engine.PrepareForPlayAsync(game)).Success);await Finish(a,game);
-        var transfers=new TransferCenterService();var engine=new ResilientCloudEngine(a.Repo,new(a.Paths),new(),new(),r.Store,a.Paths,new AuditTrailService(a.Paths,a.Db),transfers:transfers);
+        var transfers=new TransferCenterService();var engine=EngineTestExtensions.WithShortLease(new ResilientCloudEngine(a.Repo,new(a.Paths),new(),new(),r.Store,a.Paths,new AuditTrailService(a.Paths,a.Db),transfers:transfers));
         r.Meter.Inner.Offline=true;await engine.BackfillManualRecoveryAsync();
         Assert.True((await a.Repo.GetSaveSetAsync(game,a.Paths.CurrentDeviceId))!.ManualRecoveryPending);Assert.True(transfers.Current.HasBlockingWork);
         var credential=(await r.Credentials.LoadCredentialAsync())!;await r.Credentials.DeleteCredentialAsync();r.Meter.Reset();
@@ -143,7 +143,7 @@ public sealed class CloudReliabilityPerformanceTests:IDisposable
         var before=await File.ReadAllBytesAsync(Path.Combine(a.Active,"slot.sav"));r.Meter.Reset();
         for(var i=0;i<3;i++)
         {
-            var engine=new ResilientCloudEngine(a.Repo,new(a.Paths),new(),new(),r.Store,a.Paths,new AuditTrailService(a.Paths,a.Db));
+            var engine=EngineTestExtensions.WithShortLease(new ResilientCloudEngine(a.Repo,new(a.Paths),new(),new(),r.Store,a.Paths,new AuditTrailService(a.Paths,a.Db)));
             Assert.Empty(await engine.ProcessRemoteQueueAsync());await engine.BackfillManualRecoveryAsync();Assert.Empty(await engine.ProcessDeferredHistoryAuditsAsync());Assert.Empty(await engine.ProcessRetentionGcAsync());
         }
         Assert.Equal(0,r.Meter.Calls);Assert.Equal(before,await File.ReadAllBytesAsync(Path.Combine(a.Active,"slot.sav")));
@@ -173,7 +173,7 @@ public sealed class CloudReliabilityPerformanceTests:IDisposable
             Assert.True((await b.Engine.PrepareForPlayAsync(game)).Success);await File.WriteAllTextAsync(Path.Combine(b.Active,"slot.sav"),"B-version-2");
             remote.Meter.Reset();timer.Restart();await Finish(b,game);var publishMs=timer.Elapsed.TotalMilliseconds;var publication=remote.Meter.Snapshot();
             // A retains the previous verified package. Restart the engine before pulling.
-            var restarted=new ResilientCloudEngine(a.Repo,new(a.Paths),new(),new(),remote.Store,a.Paths,new AuditTrailService(a.Paths,a.Db));
+            var restarted=EngineTestExtensions.WithShortLease(new ResilientCloudEngine(a.Repo,new(a.Paths),new(),new(),remote.Store,a.Paths,new AuditTrailService(a.Paths,a.Db)));
             remote.Meter.Reset();timer.Restart();Assert.True((await restarted.PrepareForPlayAsync(game)).Success);var pullMs=timer.Elapsed.TotalMilliseconds;var nextPull=remote.Meter.Snapshot();
             Assert.Equal("B-version-2",await File.ReadAllTextAsync(Path.Combine(a.Active,"slot.sav")));
             Assert.Equal(await new StableSnapshotService().CalculateContentHashAsync(b.Active),await new StableSnapshotService().CalculateContentHashAsync(a.Active));
@@ -217,10 +217,10 @@ public sealed class CloudReliabilityPerformanceTests:IDisposable
         Assert.True((await a.Engine.PrepareForPlayAsync(game)).Success);await Finish(a,game);
         Assert.True((await b.Engine.PrepareForPlayAsync(game)).Success);await Finish(b,game);
         Assert.True((await a.Engine.PrepareForPlayAsync(game)).Success);await File.WriteAllTextAsync(Path.Combine(a.Active,"slot.sav"),"remote-progress-20");await Finish(a,game);
-        var failing=new ResilientCloudEngine(b.Repo,new(b.Paths),new(),new(),r.Store,b.Paths,new AuditTrailService(b.Paths,b.Db),new StopAt(fault));
+        var failing=EngineTestExtensions.WithShortLease(new ResilientCloudEngine(b.Repo,new(b.Paths),new(),new(),r.Store,b.Paths,new AuditTrailService(b.Paths,b.Db),new StopAt(fault)));
         Assert.False((await failing.PrepareForPlayAsync(game)).Success);
         if(changed)await File.WriteAllTextAsync(Path.Combine(b.Active,"slot.sav"),"external-progress-90");
-        var restarted=new ResilientCloudEngine(b.Repo,new(b.Paths),new(),new(),r.Store,b.Paths,new AuditTrailService(b.Paths,b.Db));
+        var restarted=EngineTestExtensions.WithShortLease(new ResilientCloudEngine(b.Repo,new(b.Paths),new(),new(),r.Store,b.Paths,new AuditTrailService(b.Paths,b.Db)));
         await restarted.RecoverAsync();
         Assert.Equal(changed?"external-progress-90":"remote-progress-20",await File.ReadAllTextAsync(Path.Combine(b.Active,"slot.sav")));
         var set=(await b.Repo.GetSaveSetAsync(game,b.Paths.CurrentDeviceId))!;
@@ -325,7 +325,7 @@ public sealed class CloudReliabilityPerformanceTests:IDisposable
         var local=await File.ReadAllTextAsync(Path.Combine(b.Active,"slot.sav"));
         for(var boot=0;boot<2;boot++)
         {
-            var restarted=new ResilientCloudEngine(b.Repo,new(b.Paths),new(),new(),remote,b.Paths,new AuditTrailService(b.Paths,b.Db));
+            var restarted=EngineTestExtensions.WithShortLease(new ResilientCloudEngine(b.Repo,new(b.Paths),new(),new(),remote,b.Paths,new AuditTrailService(b.Paths,b.Db)));
             await restarted.RecoverAsync();
             var result=await restarted.PrepareForPlayAsync(game);Assert.True(result.Success,result.Message);
             var state=(await b.Repo.GetSaveSetAsync(game,b.Paths.CurrentDeviceId))!;

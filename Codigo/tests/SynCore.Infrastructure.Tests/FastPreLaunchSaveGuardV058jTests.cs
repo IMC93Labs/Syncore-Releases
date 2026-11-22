@@ -58,7 +58,7 @@ public sealed class FastPreLaunchSaveGuardV058jTests:IDisposable
     {
         var codigo=FindCodigo();var coordinator=File.ReadAllText(Path.Combine(codigo,"src","SynCore.Infrastructure","ProtectedGameLaunchCoordinator.cs"));
         Assert.Contains("PrepareForPlayAsync(gameId",coordinator);Assert.DoesNotContain("PrepareForPlayLocalAsync",coordinator);
-        var engine=File.ReadAllText(Path.Combine(codigo,"src","SynCore.Infrastructure","ResilientCloudEngine.cs"));var start=engine.IndexOf("PrepareForPlayLocalAsync",StringComparison.Ordinal);var end=engine.IndexOf("CompleteSessionAsync",start,StringComparison.Ordinal);var local=engine[start..end];Assert.DoesNotContain("remote.",local);
+        var engine=File.ReadAllText(Path.Combine(codigo,"src","SynCore.Infrastructure","ResilientCloudEngine.cs"));var start=engine.IndexOf("Task<CloudEngineResult> PrepareForPlayLocalAsync(",StringComparison.Ordinal);var end=engine.IndexOf("Task<CloudEngineResult> CompleteSessionAsync(",start,StringComparison.Ordinal);var local=engine[start..end];Assert.DoesNotContain("remote.",local);
     }
 
     [Fact]
