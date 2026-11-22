@@ -5,11 +5,11 @@ Contexto e historial de relevo: `docs/RELEVO-DESARROLLO.md` (léelo antes de toc
 
 ## Estado del proyecto
 - Versión final validada: **2.2.9 R3** (validada el 2026-11-15 en portátil y segundo PC). Uso privado.
-- Copia sellada: `Versiones/v2.2.9-r3-final/` en el repo original `..\SynCore`, no en este worktree (instalador, bundle Git, SHA256SUMS, CIERRE.md, evidencias). Esa carpeta es **solo lectura**; no se edita ni se regenera.
+- Copia sellada: `Versiones/v2.2.9-r3-final/` (instalador, bundle Git, SHA256SUMS, CIERRE.md, evidencias). Esa carpeta es **solo lectura**; no se edita ni se regenera.
 - Checkpoint Git de R3: tag `v2.2.9-r3-final` (commit `b88a9be`), dentro de `SynCore-2.2.9-R3.bundle`.
 - SYNCORE está técnicamente terminado en R3. Cualquier desarrollo nuevo (p. ej. integración VR) requiere **autorización explícita del propietario**.
 
-**Abrir el agente en:** `C:\Users\Vector GP77\Desktop\Proyectos IA\SynCore-R3-Trabajo` (worktree, rama `claude/r3-trabajo`, basada en R3). El repo `...\SynCore` es el almacén original: no trabajar ahí.
+**Abrir el agente en:** `C:\Users\Vector GP77\Desktop\Proyectos IA\SynCore` (repositorio principal, único). Rama de trabajo actual: `claude/r3-trabajo`, basada exactamente en R3. Las versiones nuevas salen de ramas hijas de esta rama (p. ej. `claude/v2.3.0-...`), nunca de `codex/v2.0.0`.
 
 ## Estructura
 - `Codigo/` — solución .NET (`Codigo/SynCore.sln`): `src/` (App WPF, Core, Infrastructure, LegacyImport), `tests/`, `tools/`, `installer/`, `scripts/`, `assets/`.

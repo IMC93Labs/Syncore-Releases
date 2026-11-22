@@ -26,15 +26,16 @@ Procedencia declarada: base `df28998` (= HEAD actual de `codex/v2.0.0`) + cambio
 ## 4. Decisión tomada: opción B (2026-11-22)
 El bundle original es la fuente de verdad de R3. Se importó al repo `SynCore` conservando el commit `b88a9be`, el tag `v2.2.9-r3-final` y la rama archivada `codex/archive-oauth-publico-drive-file` (sin recrear nada).
 
-### Ubicaciones definitivas
-- **Carpeta de trabajo (abrir aquí Claude Code o Codex):** `C:\Users\Vector GP77\Desktop\Proyectos IA\SynCore-R3-Trabajo` (worktree del repo `SynCore`, rama `claude/r3-trabajo`, basada exactamente en R3).
-- Repo principal (`.git` compartido) con la carpeta original `Codigo` intacta (experimento Drive público, `.bin` privado y notas DLSS5 sin versionar): `C:\Users\Vector GP77\Desktop\Proyectos IA\SynCore`. No trabajar ahí.
-- Copia sellada (instalador, bundle, evidencias): `...\SynCore\Versiones\v2.2.9-r3-final`.
-- Ramas: `codex/syncore-2.2.9-r3-final` (=R3, no tocar), `codex/archive-oauth-publico-drive-file` (experimento archivado, no mezclar), `claude/r3-trabajo` (trabajo nuevo), `codex/v2.0.0` (historial antiguo y árbol sucio original).
-- El worktree no incluye `Versiones/`, `BuiltInGoogleOAuth.bin` ni artefactos privados; si hacen falta, tomarlos del repo principal con autorización.
+### Ubicaciones definitivas (revisado: se mantiene un único repositorio)
+- **Carpeta de trabajo (abrir aquí Claude Code o Codex):** `C:\Users\Vector GP77\Desktop\Proyectos IA\SynCore`, rama `claude/r3-trabajo` (R3 + este commit de documentación). Ya no se usa el worktree `SynCore-R3-Trabajo` (retirado).
+- Copia sellada (instalador, bundle, evidencias): `Versiones\v2.2.9-r3-final` (ignorada por Git vía `.git/info/exclude`).
+- Ramas: `codex/syncore-2.2.9-r3-final` (=R3, no tocar), `codex/archive-oauth-publico-drive-file` (experimento archivado, no mezclar), `claude/r3-trabajo` (trabajo), `codex/v2.0.0` (historial antiguo), `respaldo/arbol-sucio-20261122` (instantánea del árbol sucio previo: R3 + experimento Drive público + extras; solo consulta).
+- Binarios que estaban sin versionar y chocaban con R3 (CpuTelemetry, PresentMon, node.exe, 7z, `dist/`, `build/`, PDBs…): movidos a `..\SynCore-respaldo-binarios-20261122` conservando rutas. El repo embebido `SYNCORE-Games-Web` sigue intacto en disco, sin versionar.
+- `BuiltInGoogleOAuth.bin` (privado) está restaurado en `Codigo/src/SynCore.Infrastructure/` (hash idéntico al histórico), sin versionar en R3. Con la rama R3 actual, los archivos de `Codigo/` coinciden con R3; los extras antiguos (notas DLSS5, `tools/Controller*`, etc.) solo están en la rama de respaldo.
 
 ## 5. Registro de relevo
 | Fecha | Agente | Resumen | Pendiente |
 |---|---|---|---|
 | 2026-11-22 | Claude Code | Verificado bundle y comparado con `Codigo/`; creados AGENTS.md, CLAUDE.md y este documento. | — |
 | 2026-11-22 | Claude Code | Importado el bundle (opción B), creado el worktree `SynCore-R3-Trabajo` en rama `claude/r3-trabajo` desde R3; commit independiente con estos 3 documentos. Sin compilar ni tocar código. | Autorización explícita antes de cualquier desarrollo (VR). |
+| 2026-11-22 | Claude Code | A petición del propietario se mantiene el repo único `SynCore`: respaldo del árbol sucio en `respaldo/arbol-sucio-20261122`, binarios sueltos a carpeta externa, worktree retirado y `SynCore` pasado a `claude/r3-trabajo`. Sin compilar ni tocar código. | Alcance de VR y autorización. |
