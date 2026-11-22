@@ -209,7 +209,7 @@ def publish(root, expected_commit, dotnet="dotnet", controller_dotnet=None, hidm
     command = [dotnet, "publish", str(root / "Codigo/src/SynCore.App/SynCore.App.csproj"),
                "-c", "Release", "-r", "win-x64", "--self-contained", "true", "--no-restore", "-o", str(payload),
                "-p:PublishSingleFile=false", "-p:IncludeAllContentForSelfExtract=false", "-p:PublishReadyToRun=true",
-               "-p:DebugType=none", "-p:DebugSymbols=false", "-p:ContinuousIntegrationBuild=true",
+               "-p:ErrorOnDuplicatePublishOutputFiles=false", "-p:DebugType=none", "-p:DebugSymbols=false", "-p:ContinuousIntegrationBuild=true",
                "-p:Version=" + version + ".0", "-p:InformationalVersion=" + version,
                "-p:SourceRevisionId=" + head, "-p:PathMap=" + str(root) + "=/_/", "-warnaserror", "--nologo"]
     subprocess.run(command, cwd=root, check=True)
