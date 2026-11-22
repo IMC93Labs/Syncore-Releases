@@ -7,6 +7,7 @@ using Xunit;
 namespace SynCore.Infrastructure.Tests;
 
 // Manual harness: runs the real production path (prepare, launch, ON/OFF, restore) against one real game.
+// SYNCORE_DLSS5_ATTACH=1 skips preparing/launching/killing: it attaches to a game the player already has running (in gameplay) and only toggles ON/OFF.
 // It does nothing unless SYNCORE_DLSS5_REAL_GAME names an executable; SYNCORE_DLSS5_LOG names the report file.
 public sealed class Dlss5RealGameSweep
 {
@@ -23,15 +24,18 @@ public sealed class Dlss5RealGameSweep
         var exe=Environment.GetEnvironmentVariable("SYNCORE_DLSS5_REAL_GAME");if(string.IsNullOrWhiteSpace(exe))return;
         var log=Environment.GetEnvironmentVariable("SYNCORE_DLSS5_LOG")!;void L(string m){File.AppendAllText(log,DateTime.Now.ToString("HH:mm:ss.fff")+" "+m+Environment.NewLine);}
         var dir=Path.GetDirectoryName(exe)!;L("exe="+exe);
+        var attach=Environment.GetEnvironmentVariable("SYNCORE_DLSS5_ATTACH")=="1";
         var before=Inventory(dir);
         var backend=Dlss5SwapperBackend.Shared;
+        if(!attach){
         var prepared=await backend.PrepareForLaunchAsync(exe);L("PrepareForLaunch="+prepared+" fase="+backend.PreparationPhase);
         if(backend.PreparationPhase!=Dlss5PreparationPhase.Ready){L("NO Ready -> abortado");return;}
-        using var game=Process.Start(new ProcessStartInfo(exe){WorkingDirectory=dir,UseShellExecute=true})!;
+        }
+        using var game=attach?null:Process.Start(new ProcessStartInfo(exe){WorkingDirectory=dir,UseShellExecute=true});
         var name=Path.GetFileNameWithoutExtension(exe);
         try
         {
-            await Task.Delay(TimeSpan.FromSeconds(8));
+            if(!attach)await Task.Delay(TimeSpan.FromSeconds(8));
             Process? live=null;
             for(var i=0;i<90&&live is null;i++){live=Process.GetProcessesByName(name).FirstOrDefault(p=>!p.HasExited);if(live is null)await Task.Delay(1000);}
             if(live is null){L("el proceso no se encontró");return;}
@@ -58,7 +62,8 @@ public sealed class Dlss5RealGameSweep
         }
         finally
         {
-            try{foreach(var p in Process.GetProcessesByName(name))p.Kill(true);}catch{}
+            if(!attach)try{foreach(var p in Process.GetProcessesByName(name))p.Kill(true);}catch{}
+            if(!attach){
             await Task.Delay(4000);
             Dlss5Service.Shared.Observe(null,null);await Task.Delay(8000);await Dlss5Service.Shared.RefreshAsync(null,null);await Task.Delay(8000);
             var after=Inventory(dir);L("restaurado idéntico al original: "+(after==before));
