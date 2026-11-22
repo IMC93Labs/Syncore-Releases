@@ -12,7 +12,7 @@ public sealed class Dlss5BackendRevisionTests
         {var candidate=Path.Combine(dir.FullName,"tools","Dlss5SwapperBackend");if(File.Exists(Path.Combine(candidate,"index.js")))return candidate;}
         throw new DirectoryNotFoundException();
     }
-    [Theory][InlineData(4,false)][InlineData(5,false)][InlineData(6,false)][InlineData(7,true)]
+    [Dlss5BackendTheory][InlineData(4,false)][InlineData(5,false)][InlineData(6,false)][InlineData(7,true)]
     public async Task PreviousBackendOrMissingRevisionCannotOverrideCurrentBackend(int revision,bool missingRevision)
     {
         var root=Path.Combine(Path.GetTempPath(),"syncore-nr-revision-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(root);

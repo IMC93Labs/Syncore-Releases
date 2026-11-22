@@ -94,7 +94,7 @@ public sealed class Audit4ApplyIntegrityTests:IDisposable
         Assert.Equal(StableSnapshotService.CalculateManifestContentHash(manifest),await new StableSnapshotService().CalculateContentHashAsync(staging));
     }
 
-    [Fact]
+    [JunctionFact]
     public async Task Legitimate_parent_junction_does_not_block_plain_staging()
     {
         var codec=new SavePackageCodec();var package=await PackageAsync(codec,"original","verified-A");

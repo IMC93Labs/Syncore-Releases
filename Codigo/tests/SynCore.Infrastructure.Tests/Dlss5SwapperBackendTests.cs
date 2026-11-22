@@ -18,7 +18,7 @@ public sealed class Dlss5SwapperBackendTests
             throw new DirectoryNotFoundException("Backend source fixture");
         }
     }
-    [Fact]
+    [Dlss5BackendFact]
     public async Task RealClientRunsOriginalCoreVerticalSliceWithoutElectron()
     {
         using var client = new Dlss5SwapperClient(Backend, "tests/fixture-host.js", sandbox: true);
@@ -45,7 +45,7 @@ public sealed class Dlss5SwapperBackendTests
         Assert.False(Dlss5SwapperRuntimeAdapter.ProcessExited(Environment.ProcessId));
         Assert.True(Dlss5SwapperRuntimeAdapter.ProcessExited(int.MaxValue));
     }
-    [Fact]
+    [Dlss5BackendFact]
     public async Task ProductionRejectsSandboxAndNeverClaimsRealNr()
     {
         using var production = new Dlss5SwapperClient(Backend);
@@ -71,7 +71,7 @@ public sealed class Dlss5SwapperBackendTests
         }
         finally { Directory.Delete(dir, true); }
     }
-    [Fact]
+    [Dlss5BackendFact]
     public async Task ServerRecoversAfterMalformedRequestAndClosesOnEof()
     {
         var start = new ProcessStartInfo(Path.Combine(Backend, "runtime/node.exe")) { UseShellExecute=false, CreateNoWindow=true, RedirectStandardInput=true, RedirectStandardOutput=true };
@@ -82,7 +82,7 @@ public sealed class Dlss5SwapperBackendTests
         using var good=JsonDocument.Parse((await process.StandardOutput.ReadLineAsync())!); Assert.Equal(1,good.RootElement.GetProperty("id").GetInt32());
         process.StandardInput.Close(); using var ct=new CancellationTokenSource(TimeSpan.FromSeconds(5)); await process.WaitForExitAsync(ct.Token); Assert.Equal(0,process.ExitCode);
     }
-    [Fact]
+    [Dlss5BackendFact]
     public async Task ReviewedUpdateChecksHashAndHandshakeBeforeReplacingPointer()
     {
         var root = Path.Combine(Path.GetTempPath(),"syncore-swapper-update-"+Guid.NewGuid().ToString("N")); Directory.CreateDirectory(root);
