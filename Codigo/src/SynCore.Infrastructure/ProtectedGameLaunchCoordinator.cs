@@ -18,6 +18,8 @@ public sealed class ProtectedGameLaunchCoordinator
     private readonly ConcurrentDictionary<Guid, Guid> cloudSessions = [];
     private readonly ConcurrentDictionary<Guid,TaskCompletionSource<bool>> localSaveWaiters=[];
     private readonly ConcurrentDictionary<Guid,SemaphoreSlim> processRegistrationGates=[];
+    private readonly ConcurrentDictionary<Guid,CancellationTokenSource> leaseRenewals=[];
+    internal TimeSpan LeaseRenewalInterval{get;init;}=TimeSpan.FromSeconds(60);
 
     public ProtectedGameLaunchCoordinator(IGameRepository games, IGameInstallationRepository installations, IGameLauncherService launcher, ICloudStateRepository repository, ResilientCloudEngine cloud, IFastPreLaunchSaveGuard preLaunchGuard, AppPaths paths)
     {
@@ -33,6 +35,25 @@ public sealed class ProtectedGameLaunchCoordinator
     }
 
     public event EventHandler<CloudProgress>? ProgressChanged;
+
+    // A running game must keep its remote lease alive; otherwise the lease expires after a few minutes and a second PC
+    // could start the same game while this one is still playing.
+    private void StartLeaseRenewal(Guid gameId,Guid sessionId)
+    {
+        var source=new CancellationTokenSource();
+        if(leaseRenewals.TryRemove(gameId,out var previous)){try{previous.Cancel();previous.Dispose();}catch{}}
+        leaseRenewals[gameId]=source;var interval=LeaseRenewalInterval;
+        _=Task.Run(async()=>
+        {
+            try{while(!source.IsCancellationRequested){await Task.Delay(interval,source.Token);await cloud.RenewSessionLeaseAsync(gameId,sessionId,source.Token);}}
+            catch(OperationCanceledException){}
+            catch{/* Renewal is best-effort: an expired lease only means another PC may start; conflicts stay protected. */}
+        });
+    }
+    private void StopLeaseRenewal(Guid gameId)
+    {
+        if(leaseRenewals.TryRemove(gameId,out var source)){try{source.Cancel();source.Dispose();}catch{}}
+    }
 
     public Task<FastPreLaunchSaveGuardResult> CheckLocalProtectionAsync(Guid gameId,CancellationToken ct=default)=>preLaunchGuard.CheckAndRepairAsync(gameId,ct);
 
@@ -82,7 +103,7 @@ public sealed class ProtectedGameLaunchCoordinator
         try{launched=await launcher.LaunchAsync(game,installation,ct);}
         catch(OperationCanceledException)when(ct.IsCancellationRequested)
         {
-            await cloud.CompleteSessionAsync(gameId,saveSet.ActiveSessionId.Value,CancellationToken.None);cloudSessions.TryRemove(gameId,out _);throw;
+            StopLeaseRenewal(gameId);await cloud.CompleteSessionAsync(gameId,saveSet.ActiveSessionId.Value,CancellationToken.None);cloudSessions.TryRemove(gameId,out _);throw;
         }
         if (!launched.Success)
         {
@@ -92,6 +113,7 @@ public sealed class ProtectedGameLaunchCoordinator
             return new(false, launched.Message, prepared, launched);
         }
         await RegisterSessionProcessAsync(gameId,saveSet.ActiveSessionId.Value,string.IsNullOrWhiteSpace(installation.ShortcutPath)?"GameSyncHub":"ProtectedShortcut",launcher.ActiveSession,launched);
+        StartLeaseRenewal(gameId,saveSet.ActiveSessionId.Value);
         ProgressChanged?.Invoke(this, new(gameId, "Partida protegida. Puedes jugar.", false));
         return new(true, launched.Message, prepared, launched);
     }
@@ -102,7 +124,7 @@ public sealed class ProtectedGameLaunchCoordinator
         if (result.Success)
         {
             var set = await repository.GetSaveSetAsync(gameId, paths.CurrentDeviceId, ct);
-            if (set?.ActiveSessionId is Guid session) cloudSessions[gameId] = session;
+            if (set?.ActiveSessionId is Guid session) {cloudSessions[gameId] = session;StartLeaseRenewal(gameId,session);}
         }
         else
         {
@@ -115,6 +137,7 @@ public sealed class ProtectedGameLaunchCoordinator
 
     public async Task<CloudEngineResult?> CompleteDirectAsync(Guid gameId, CancellationToken ct = default)
     {
+        StopLeaseRenewal(gameId);
         if (!cloudSessions.TryRemove(gameId, out var session)) return null;
         var waiter=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);localSaveWaiters[gameId]=waiter;
         ProgressChanged?.Invoke(this, new(gameId, "Protegiendo la partida en este equipo", true,false,null,"Creando snapshot local verificado"));

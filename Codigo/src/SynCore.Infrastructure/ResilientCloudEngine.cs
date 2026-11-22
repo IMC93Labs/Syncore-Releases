@@ -1438,6 +1438,22 @@ public sealed class ResilientCloudEngine(
         return new(true, CloudEngineState.Playing, "Apertura directa protegida en modo best-effort.", true, saveSet.BaseCommitId);
     }
 
+    // Keeps this device's remote "Playing" lease alive while the game process runs. It never creates a lease
+    // (offline/local-only sessions have none) and never touches another device's or another session's lease.
+    public async Task<bool> RenewSessionLeaseAsync(Guid gameId,Guid sessionId,CancellationToken ct=default)
+    {
+        try
+        {
+            var saveSet=await repository.GetSaveSetAsync(gameId,paths.CurrentDeviceId,ct);
+            if(saveSet is null||saveSet.ActiveSessionId!=sessionId||saveSet.State!=CloudEngineState.Playing)return false;
+            var lease=await remote.ReadLeaseAsync(gameId,ct);
+            if(lease is null||lease.GameId!=gameId||lease.SaveSetId!=saveSet.Id||lease.DeviceId!=paths.CurrentDeviceId||lease.SessionId!=sessionId||lease.State!="Playing")return false;
+            lease.ExpiresUtc=DateTimeOffset.UtcNow+leaseDuration;
+            await remote.WriteLeaseAsync(lease,ct);return true;
+        }
+        catch(Exception ex)when(ex is not OperationCanceledException){return false;}
+    }
+
     public async Task UpdateSessionProcessAsync(Guid gameId,Guid sessionId,string launchOrigin,string? processPath,int? processId,DateTimeOffset? processStartUtc,CancellationToken ct=default)
     {
         var saveSet=await repository.GetSaveSetAsync(gameId,paths.CurrentDeviceId,ct);if(saveSet?.ActiveSessionId!=sessionId)return;var journal=await journals.ReadSessionAsync(sessionId,ct);if(journal is null)return;journal.LaunchOrigin=launchOrigin;journal.MainProcessPath=processPath;journal.MainProcessId=processId;journal.ProcessStartUtc=processStartUtc;await journals.WriteSessionAsync(journal,ct);await repository.UpsertSessionAsync(journal,ct);
