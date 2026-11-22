@@ -382,7 +382,7 @@ internal static class ControllerVirtualizationHost
         while(started.Elapsed<TimeSpan.FromSeconds(10))
         {
             var state=ReadQuickSnapshot(options.StatusFile+".quick.json");
-            if(state?.CompletedCommandId==command.RequestId){if(state.PerformanceError is{} error)throw new InvalidOperationException(error);return;}
+            if(state is{} completed&&completed.CompletedCommandId==command.RequestId){if(completed.PerformanceError is{} error)throw new InvalidOperationException(error);return;}
             await Task.Delay(50);
         }
         throw new InvalidOperationException("SYNCORE no confirmó la aplicación del ajuste.");
