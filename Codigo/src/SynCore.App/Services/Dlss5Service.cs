@@ -7,7 +7,7 @@ namespace SynCore.App.Services;
 
 internal enum Dlss5Phase{Unavailable,UnavailableGpu,Analyzing,Available,Preparing,Activating,Active,Deactivating,Error}
 internal enum Dlss5RouteKind{Native,Adapted}
-internal sealed record Dlss5Status(Dlss5Phase Phase,string Text,bool Available=false,bool Active=false);
+internal sealed record Dlss5Status(Dlss5Phase Phase,string Text,bool Available=false,bool Active=false,string? Detail=null);
 internal sealed record Dlss5Route(Dlss5RouteKind Kind,string RuntimeSha256,Version MinimumDriver,bool CapabilityConfirmed)
 {internal TimeSpan EvidenceMaxAge{get;init;}=TimeSpan.FromSeconds(3);internal bool AllowsEvaluationEvidence{get;init;}internal bool Experimental{get;init;}}
 internal sealed record Dlss5Evidence(int Pid,DateTimeOffset Started,string AdapterLuid,string RuntimeSha256,string Api,
@@ -34,6 +34,8 @@ internal sealed class Dlss5Service
     private Dlss5Session? session;private Dlss5Gpu? gpu;private IDlss5Backend? backend;private Dlss5Route? route;private Dlss5Evidence? evidence;
     private volatile Dlss5Status status=new(Dlss5Phase.Unavailable,"No disponible");
     private (int Pid,DateTimeOffset Started,OsdTelemetrySnapshot Sample)? telemetry;
+    // A failed activation is rolled back; the user may try again a few times per game session before it latches.
+    private int retryAttempts;private const int MaxRetries=3;
     internal Dlss5Service(IDlss5HardwareProbe hardware,IDlss5BackendCatalog catalog,string? journal=null)
     {this.hardware=hardware;this.catalog=catalog;this.journal=journal??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"SynCore","Logs","dlss5-capability.jsonl");}
     private bool Supports(Dlss5Gpu value)=>Dlss5Capabilities.Supports(value)||(catalog is Dlss5SwapperBackend&&Dlss5Capabilities.ExperimentalSwapper(value));
@@ -45,15 +47,17 @@ internal sealed class Dlss5Service
         var value=Capture(pid,started);var proof=evidence;
         return value.Active&&proof is not null&&proof.Pid==pid&&proof.Started==started
             ?$"ON · {proof.Evaluations} evaluaciones verificadas · composición visual no confirmada{(value.Text.Contains("Experimental",StringComparison.Ordinal)?" · Experimental":"")}"
+            :value.Phase==Dlss5Phase.Error&&!string.IsNullOrWhiteSpace(value.Detail)?value.Text+" · "+ShortReason(value.Detail)
             :value.Text;
     }
+    private static string ShortReason(string detail){var line=detail.ReplaceLineEndings(" ").Trim();return line.Length<=90?line:line[..87]+"…";}
     internal void Observe(int? pid,DateTimeOffset? started)=>_ = RefreshAsync(pid,started);
     internal Task RefreshAsync(int? pid,DateTimeOffset? started)
     {
         lock(sync)
         {
             if(requested!=(pid,started))
-            {requested=(pid,started);generation++;cancellation.Cancel();cancellation.Dispose();cancellation=new();status=new(Dlss5Phase.Analyzing,"Preparando…");refresh=null;refreshedAt=DateTimeOffset.MinValue;}
+            {requested=(pid,started);retryAttempts=0;generation++;cancellation.Cancel();cancellation.Dispose();cancellation=new();status=new(Dlss5Phase.Analyzing,"Preparando…");refresh=null;refreshedAt=DateTimeOffset.MinValue;}
             if(refresh is {IsCompleted:false})return refresh;
             if(DateTimeOffset.UtcNow-refreshedAt<TimeSpan.FromSeconds(1))return Task.CompletedTask;
             var identity=requested;var version=generation;var token=cancellation.Token;
@@ -67,7 +71,7 @@ internal sealed class Dlss5Service
     private void Set(long version,Dlss5Phase phase,string text,bool available=false,bool active=false,string? detail=null)
     {
         if(route?.Experimental==true||gpu is not null&&Dlss5Capabilities.ExperimentalSwapper(gpu))text+=" · Experimental";
-        lock(sync){if(version!=generation)return;var next=new Dlss5Status(phase,text,available,active);if(next==status&&!active&&detail is null)return;status=next;}
+        lock(sync){if(version!=generation)return;var next=new Dlss5Status(phase,text,available,active,detail);if(next==status&&!active&&detail is null)return;status=next;}
         OsdTelemetrySnapshot? metrics;lock(sync)metrics=telemetry is {} value&&value.Pid==session?.Pid&&value.Started==session.Started&&DateTimeOffset.UtcNow-value.Sample.Timestamp<TimeSpan.FromSeconds(3)?value.Sample:null;
         try{Directory.CreateDirectory(Path.GetDirectoryName(journal)!);File.AppendAllText(journal,JsonSerializer.Serialize(new{At=DateTimeOffset.UtcNow,phase,text,detail,session,gpu,route,evidence,hardware=Hardware,metrics})+Environment.NewLine);}catch(IOException){}catch(UnauthorizedAccessException){}
     }
@@ -114,7 +118,7 @@ internal sealed class Dlss5Service
             {
                 var next=await backend.ReadEvidenceAsync(session,ct).ConfigureAwait(false);
                 if(!Confirms(next,session,rendering,route,0)||next!.Evaluations<evidence!.Evaluations||next.FramesProcessed<evidence.FramesProcessed)
-                {await RollbackAsync().ConfigureAwait(false);Set(version,Dlss5Phase.Error,"Error");return;}
+                {await RollbackAsync().ConfigureAwait(false);retryAttempts++;Set(version,Dlss5Phase.Error,"Error",retryAttempts<MaxRetries,detail:"NR dejó de confirmarse; se restauraron los archivos del juego");return;}
                 evidence=next;Set(version,Dlss5Phase.Active,"ON",true,true);
             }
             else if(status.Phase!=Dlss5Phase.Error)Set(version,Dlss5Phase.Available,"OFF",true);
@@ -153,7 +157,13 @@ internal sealed class Dlss5Service
                 evidence=after;Set(version,Dlss5Phase.Available,"OFF",true);
             }
         }
-        catch(Exception ex){string detail=ex.Message;try{await RollbackAsync().ConfigureAwait(false);}catch(Exception recovery){detail+="; recuperación pendiente: "+recovery.Message;}Set(version,Dlss5Phase.Error,"Error",detail:detail);}
+        catch(Exception ex)
+        {
+            string detail=ex.Message;var recovered=true;
+            try{await RollbackAsync().ConfigureAwait(false);}catch(Exception recovery){recovered=false;detail+="; recuperación pendiente: "+recovery.Message;}
+            // Only a fully restored game may be retried; an unrecovered one stays blocked until the journal is resolved.
+            retryAttempts++;Set(version,Dlss5Phase.Error,"Error",recovered&&retryAttempts<MaxRetries,detail:detail);
+        }
         finally{gate.Release();}
     }
     private async Task RollbackAsync()

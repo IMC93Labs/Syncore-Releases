@@ -83,6 +83,24 @@ public sealed class Dlss5OfficialCapabilityTests
         Assert.Equal(Dlss5Phase.Error,fixture.Service.Capture(7,Started).Phase);Assert.False(fixture.Service.Capture(7,Started).Active);
         Assert.Equal("original",File.ReadAllText(fixture.GameFile));Assert.False(File.Exists(Path.Combine(fixture.Game,"added.dll")));Assert.True(fixture.Backend.Restores>0);
     }
+    [Fact]public async Task FailedActivationShowsItsReasonAndCanBeRetriedAfterTheGameWasRestored()
+    {
+        using var fixture=new Fixture(Gpu());fixture.Backend.Unconfirmed=true;
+        await fixture.Service.RefreshAsync(7,Started);await fixture.Service.SetEnabledAsync(7,Started,true);
+        var failed=fixture.Service.Capture(7,Started);
+        Assert.Equal(Dlss5Phase.Error,failed.Phase);Assert.True(failed.Available);Assert.False(failed.Active);Assert.Contains("NR no confirmado",failed.Detail);
+        Assert.Contains("NR no confirmado",fixture.Service.Describe(7,Started));Assert.Equal("original",File.ReadAllText(fixture.GameFile));
+        fixture.Backend.Unconfirmed=false;await fixture.Service.SetEnabledAsync(7,Started,true);
+        Assert.True(fixture.Service.Capture(7,Started).Active);
+    }
+    [Fact]public async Task RetriesAfterFailedActivationAreLimitedPerGameSession()
+    {
+        using var fixture=new Fixture(Gpu());fixture.Backend.Unconfirmed=true;await fixture.Service.RefreshAsync(7,Started);
+        for(var attempt=0;attempt<3;attempt++)await fixture.Service.SetEnabledAsync(7,Started,true);
+        var latched=fixture.Service.Capture(7,Started);Assert.Equal(Dlss5Phase.Error,latched.Phase);Assert.False(latched.Available);
+        fixture.Backend.Unconfirmed=false;await fixture.Service.SetEnabledAsync(7,Started,true);
+        Assert.False(fixture.Service.Capture(7,Started).Active);Assert.Equal("original",File.ReadAllText(fixture.GameFile));
+    }
     [Fact]public async Task UnsupportedDriverAndUnconfirmedBackendCannotStartPreparing()
     {
         using var fixture=new Fixture(Gpu(driver:"500.0"));await fixture.Service.RefreshAsync(7,Started);await fixture.Service.SetEnabledAsync(7,Started,true);Assert.False(fixture.Service.Capture(7,Started).Available);Assert.Equal(0,fixture.Backend.Preparations);
