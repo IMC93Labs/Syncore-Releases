@@ -62,3 +62,27 @@ test('setup archives are extracted with 7-Zip dependency, never executed',async 
  const result=await component.ensure(root,{family:'rtx40',manifest,fetchVerified:async(url,expected,file)=>{assert.equal(hash(archive),expected);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,archive);},run:async(file,output,names)=>{assert.ok(file.endsWith('.exe'));assert.deepEqual(names,['ReShade64.dll']);extracted=true;fs.writeFileSync(path.join(output,'ReShade64.dll'),dll);}});
  assert.equal(extracted,true);assert.equal(fs.readFileSync(path.join(result.payload,'reshade-vulkan/ReShade64.dll'),'utf8'),'inert proxy');
 });
+
+test('pinned Feeder overlay replaces only Feeder files, never edits the historical payload and is reused',async t=>{
+ const root=fixture(t),payload=path.join(root,'historical');fs.mkdirSync(path.join(payload,'feeder'),{recursive:true});fs.mkdirSync(path.join(payload,'streamline'),{recursive:true});
+ fs.writeFileSync(path.join(payload,'streamline','nvngx_dlssnr.dll'),'historical NR');fs.writeFileSync(path.join(payload,'feeder','dlss5-feed.addon64'),'old feeder');fs.writeFileSync(path.join(payload,'feeder','extra.txt'),'kept');
+ const pinned=path.join(root,'pinned');fs.mkdirSync(path.join(pinned,'feeder'),{recursive:true});fs.writeFileSync(path.join(pinned,'feeder','dlss5-feed.addon64'),'new feeder');
+ let calls=0;const ensureFeeder=async()=>{calls++;return pinned;};
+ const first=await provider.overlayPinnedFeeder(payload,root,ensureFeeder);
+ assert.equal(fs.readFileSync(path.join(first,'feeder','dlss5-feed.addon64'),'utf8'),'new feeder');
+ assert.equal(fs.readFileSync(path.join(first,'streamline','nvngx_dlssnr.dll'),'utf8'),'historical NR');assert.equal(fs.readFileSync(path.join(first,'feeder','extra.txt'),'utf8'),'kept');
+ // the historical payload is untouched even where the derived one shares its bytes
+ assert.equal(fs.readFileSync(path.join(payload,'feeder','dlss5-feed.addon64'),'utf8'),'old feeder');
+ const second=await provider.overlayPinnedFeeder(payload,root,ensureFeeder);assert.equal(second,first);
+ fs.writeFileSync(path.join(first,'feeder','dlss5-feed.addon64'),'tampered');
+ const third=await provider.overlayPinnedFeeder(payload,root,ensureFeeder);assert.equal(fs.readFileSync(path.join(third,'feeder','dlss5-feed.addon64'),'utf8'),'new feeder');
+ assert.equal(fs.readFileSync(path.join(payload,'feeder','dlss5-feed.addon64'),'utf8'),'old feeder');
+});
+test('ensureFeeder extracts only the pinned Feeder archive and reuses it',async t=>{
+ const root=fixture(t),bytes=zip([['host64/dlss5-feed-host64.exe','inert host'],['dlss5-feed.addon64','inert addon']]);let requests=0;
+ const manifest={sources:[{id:'feeder',url:'https://example.invalid/feeder.zip',sha256:hash(bytes),files:[{entry:'host64/dlss5-feed-host64.exe',target:'feeder/dlss5-feed-host64.exe',sha256:hash(Buffer.from('inert host'))},{entry:'dlss5-feed.addon64',target:'feeder/dlss5-feed.addon64',sha256:hash(Buffer.from('inert addon'))}]}],support:[]};
+ const fetchVerified=async(url,expected,file)=>{requests++;assert.equal(hash(bytes),expected);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,bytes);};
+ const first=await component.ensureFeeder(root,{manifest,fetchVerified});assert.equal(requests,1);
+ assert.equal(fs.readFileSync(path.join(first,'feeder','dlss5-feed-host64.exe'),'utf8'),'inert host');
+ const second=await component.ensureFeeder(root,{manifest,fetchVerified:async()=>assert.fail('hot call must not download')});assert.equal(second,first);
+});

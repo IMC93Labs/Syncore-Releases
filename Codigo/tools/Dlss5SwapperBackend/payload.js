@@ -23,7 +23,30 @@ function reviewedFamily(rows){
   if(families.size!==1)throw Object.assign(Error('No se pudo determinar una única familia GPU para el runtime NR'),{code:'AmbiguousGpu'});
   return 'rtx'+[...families][0];
 }
-async function ensurePayload(root=defaultRoot(),{gpuRows=null,independent=null}={}){
+// The historical Swapper distribution ships an older Feeder. Keep its NR runtime and consumer untouched and replace only the
+// Feeder files with the pinned, hash-verified release in a derived payload (unchanged files are hard links, never edited in place).
+function mirror(from,to){
+  for(const e of fs.readdirSync(from,{withFileTypes:true})){
+    const source=path.join(from,e.name),target=path.join(to,e.name);if(e.isSymbolicLink())throw Error('Redirected payload');
+    if(e.isDirectory()){fs.mkdirSync(target,{recursive:true});mirror(source,target);}
+    else{try{fs.linkSync(source,target);}catch{fs.copyFileSync(source,target);}}
+  }
+}
+async function overlayPinnedFeeder(payload,root,ensureFeeder){
+  const pinnedRoot=await ensureFeeder(root),pinned=path.join(pinnedRoot,'feeder'),pinnedInventory=inventory(pinned);
+  const key=require('crypto').createHash('sha256').update(path.resolve(payload)+'|'+JSON.stringify(pinnedInventory)).digest('hex').slice(0,16);
+  const base=path.join(root,'overlay-'+key),target=path.join(base,'payload'),receipt=path.join(base,'receipt.json');
+  try{const prior=JSON.parse(fs.readFileSync(receipt,'utf8'));if(JSON.stringify(prior.files)===JSON.stringify(inventory(target)))return target;}catch{}
+  fs.rmSync(base,{recursive:true,force:true});fs.mkdirSync(target,{recursive:true});
+  mirror(payload,target);
+  for(const rel of Object.keys(pinnedInventory)){
+    const destination=path.join(target,'feeder',rel);fs.mkdirSync(path.dirname(destination),{recursive:true});
+    fs.rmSync(destination,{force:true});fs.copyFileSync(path.join(pinned,rel),destination);
+  }
+  fs.writeFileSync(receipt,JSON.stringify({files:inventory(target)}));
+  return target;
+}
+async function ensurePayload(root=defaultRoot(),{gpuRows=null,independent=null,feeder=null}={}){
   root=path.resolve(root);fs.mkdirSync(root,{recursive:true});
   if(fs.realpathSync(root).toLowerCase()!==root.toLowerCase())throw Error('Redirected component cache');
   const archive=path.join(root,'Swapper-'+release.version+'.exe'),outer=path.join(root,'distribution');
@@ -47,8 +70,13 @@ async function ensurePayload(root=defaultRoot(),{gpuRows=null,independent=null}=
     await run(seven,['x',path.join(outer,'$PLUGINSDIR','app-64.7z'),'-o'+inner,'-y','resources/payload/*']);
     fs.writeFileSync(receipt,JSON.stringify({archive:release.sha256,directory:inner,files:inventory(payload)}));
   }
-  const source=scan.scanSource(payload);
+  let source=scan.scanSource(payload);
   if(!source.ok||!source.hasNeuralRendering)throw Object.assign(Error('Payload upstream incompleto'),{code:'MissingPayload'});
+  if(!source.feeder.releaseVerified){
+    payload=await overlayPinnedFeeder(payload,root,feeder||(r=>require('./component-payload').ensureFeeder(r)));source=scan.scanSource(payload);
+    if(!source.ok||!source.hasNeuralRendering||!source.feeder.releaseVerified)throw Object.assign(Error('Payload upstream incompleto'),{code:'MissingPayload'});
+    return {payload,source,root,release:{...release,feederOverlay:source.feeder.version}};
+  }
   return {payload,source,root,release};
 }
 async function configuration(gameDir,analysis,{root=defaultRoot(),preparedPayload=null}={}){
@@ -71,4 +99,4 @@ async function configuration(gameDir,analysis,{root=defaultRoot(),preparedPayloa
   if(route==='optiscaler')config.optiRoot=await opti.ensureOptiScaler(root,opti.RELEASE.version);
   return config;
 }
-module.exports={release,defaultRoot,assertGpu,ensurePayload,configuration,inventory,reviewedFamily};
+module.exports={release,defaultRoot,assertGpu,ensurePayload,overlayPinnedFeeder,configuration,inventory,reviewedFamily};

@@ -74,4 +74,20 @@ async function ensure(root,{family,manifest=pins,fetchVerified=components.fetchV
  for(const item of sources.flatMap(source=>source.files).concat(manifest.support))if(!verified(payload,item))throw Error('Incomplete component payload');
  return {payload,revision};
 }
-module.exports={ensure,extractSelected,writeVerified,verified};
+// Only the pinned Feeder release, extracted and verified on its own. Used to refresh the Feeder inside a payload
+// whose other components (NR runtime, consumer) must stay exactly as they are.
+async function ensureFeeder(root,{manifest=pins,fetchVerified=components.fetchVerified}={}){
+ const source=manifest.sources.find(item=>item.id==='feeder');
+ if(!source)throw Error('Pinned Feeder source is missing');
+ root=path.resolve(root);await fs.promises.mkdir(root,{recursive:true});
+ if(fs.realpathSync(root).toLowerCase()!==root.toLowerCase())throw Error('Redirected component root');
+ const directory=destination(root,'feeder-'+source.sha256.slice(0,16));await fs.promises.mkdir(directory,{recursive:true});
+ if(source.files.every(item=>verified(directory,item)))return directory;
+ const archive=destination(root,'component-archives/'+source.sha256+'.zip');
+ if(!components.cached(archive,source.sha256))await fetchVerified(source.url,source.sha256,archive);
+ if(!components.cached(archive,source.sha256))throw Error('Archive verification failed');
+ await extractSelected(archive,directory,source.files);
+ if(!source.files.every(item=>verified(directory,item)))throw Error('Incomplete Feeder payload');
+ return directory;
+}
+module.exports={ensure,ensureFeeder,extractSelected,writeVerified,verified};

@@ -53,23 +53,23 @@
     },
     {
       "id": "feeder",
-      "url": "https://github.com/jlrouzies-fr/DLSS5-Feeder/releases/download/v1.17.0/DLSS5-Feeder-1.17.0.zip",
-      "sha256": "11a96b36ae89ef75b3cff0e03849db35591143fe4df171986502905809469e12",
+      "url": "https://github.com/jlrouzies-fr/DLSS5-Feeder/releases/download/v1.19.0/DLSS5-Feeder-1.19.0.zip",
+      "sha256": "9cc19e28f8fb4e216ea61621fdf6443e207e338ec639979ab335503c75f48f36",
       "files": [
         {
-          "entry": "dlss5-feed-host64.exe",
+          "entry": "host64/dlss5-feed-host64.exe",
           "target": "feeder/dlss5-feed-host64.exe",
-          "sha256": "c835754277a0590780d846443f314a83a30e2d2815ee0b2f7c18f1a24f252936"
+          "sha256": "79e427430c5c0102f6c7a557155b706ad51b0c40933f6e245fce922bf5b1401e"
         },
         {
           "entry": "dlss5-feed.addon32",
           "target": "feeder/dlss5-feed.addon32",
-          "sha256": "bfe24218be719cf5b91d829283953432907922333280931b755d83ac793fd8b2"
+          "sha256": "34c767bd53a99f51a6cb5d87b267734e04314d16bf495a6c69ab98acd62d0874"
         },
         {
           "entry": "dlss5-feed.addon64",
           "target": "feeder/dlss5-feed.addon64",
-          "sha256": "6854d012eac307021cd31c978bafd42f1e22c5b7b2922c80e0a0010d428a3fd7"
+          "sha256": "2b8c905012fd464ddf0554c6b178cba55030ec10eb917acdcee0e7a2376fe4dd"
         },
         {
           "entry": "layer-x64/run-with-feed-layer.bat",
