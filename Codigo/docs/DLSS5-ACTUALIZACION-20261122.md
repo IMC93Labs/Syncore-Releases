@@ -45,3 +45,11 @@ No se cambia ninguna pieza de producción a ciegas. Propuesta de siguiente paso,
 - Un activado fallido se restaura y **puede reintentarse** hasta 3 veces por sesión de juego (antes quedaba bloqueado hasta reiniciar el juego). Si la restauración falla, sigue bloqueado.
 - El motivo del error (p. ej. «NR no confirmado») se muestra en el texto de estado del OSD/Centro de control.
 - 2 pruebas nuevas; 141 pruebas DLSS en verde.
+
+## Feeder 1.19.0 integrado y probado en juegos reales (RTX 4070 Laptop)
+- El Feeder fijado pasa a **1.19.0** (addon, host `host64/dlss5-feed-host64.exe` y hashes en `component-sources.json` y `feeder-release.js`). Sobre la carga histórica de Swapper se superpone con hard-links solo el Feeder fijado, conservando el runtime NR histórico (hash 8270b350…).
+- Hallazgo y arreglo: el ON fallaba de forma intermitente («No live consumer», también con 1.17.0) porque la secuencia de estado del consumidor tarda unos segundos en llegar tras abrirse la sesión del Feeder. `live-control.js` espera ahora hasta 15 s a un estado fresco al activar; la lectura del log del Feeder tolera bloqueos (EBUSY/EPERM/EACCES).
+- **YAZS** (DX11 x64): 14 ciclos ON/OFF consecutivos correctos y restauración idéntica.
+- **Tavern Keeper** (Unity, DX11): ON correcto (60 evaluaciones verificadas); a los ~5 s el juego destruyó y recreó su dispositivo D3D11 y el canal se perdió. Es comportamiento del juego, y el servicio lo reporta como error con recuperación pendiente.
+- **GERONIMO** (UE, DX12): sigue «No disponible». El Feeder avisa de que el juego dibuja en un búfer de profundidad multimuestra que ReShade no puede leer; no es un fallo de integración y el servicio lo muestra con honestidad.
+- Tras las pruebas se restauraron los juegos con `RestoreOriginals`. La calidad visual y los FPS solo puede juzgarlos quien juegue.
