@@ -1,0 +1,40 @@
+# Relevo de desarrollo SYNCORE (Claude Code ⇄ Codex)
+
+Reglas: ver [AGENTS.md](../AGENTS.md). Este documento recoge el estado y el historial de relevo.
+
+## 1. Versión de referencia
+- **2.2.9 R3**, validada 2026-11-15 (467/467 archivos en PC1, 147/147 en PC2, 74 regresiones dirigidas OK). Detalle: `Versiones/v2.2.9-r3-final/CIERRE.md` y `evidencias/`.
+- Instalador: `SynCore-Setup-v2.2.9-r3.exe`, SHA-256 `BEE1D008F512567F41A2554F1C056812B3E6BB25CD74FA1F5300D771945425C4`.
+- Bundle: `SynCore-2.2.9-R3.bundle`, SHA-256 `93F4FDF520DD713DB6E4A8E6C1340222D9FE8B5A404A91CCC473BBF22EC7CE50` (verificado el 2026-11-22: coincide y `git bundle verify` correcto).
+
+## 2. Contenido del bundle (verificado 2026-11-22 en clon temporal)
+| Ref | Commit | Notas |
+|---|---|---|
+| tag `v2.2.9-r3-final` = rama `codex/syncore-2.2.9-r3-final` | `b88a9be` (2026-11-15) | Commit único (historia huérfana, 1 commit), 1271 archivos. Incluye `PROCEDENCIA-R3.md`. |
+| rama `codex/archive-oauth-publico-drive-file` | `945a2f7` | Hijo de `b88a9be`: experimento "Drive público (scope drive.file)" archivado, **fuera de R3**. |
+
+Procedencia declarada: base `df28998` (= HEAD actual de `codex/v2.0.0`) + cambios locales congelados. El recurso OAuth privado (`BuiltInGoogleOAuth.bin`) está excluido del bundle a propósito; hay que obtenerlo aparte del proyecto original.
+
+## 3. Estado del repositorio de trabajo (2026-11-22)
+- Rama activa: `codex/v2.0.0`, HEAD `df28998` (2026-09-28). Los tags locales llegan a `v2.2.1`; **el tag `v2.2.9-r3-final` no existe en este repo**, solo en el bundle.
+- ~537 cambios sin commitear (≈241 modificados/borrados, ≈296 sin seguimiento). No se han commiteado a propósito hasta fijar el estado correcto.
+- Comparación `Codigo/` vs checkpoint R3 (excluyendo bin/obj/artifacts/build/dist/.dotnet-cli/.appdata/Legacy/__pycache__ y diferencias solo de CRLF): **12 archivos con diferencias reales**, todos idénticos a la rama `codex/archive-oauth-publico-drive-file`. Es decir: el árbol de trabajo = R3 + experimento "Drive público" (condicionado por la constante `SYNCORE_PUBLIC_DRIVE` / propiedad `SynCorePublicDrive`):
+  `Directory.Build.props`, `SynCore.App.csproj`, `MainViewModel.cs`, `MainWindow.xaml`, `GoogleDrivePermissionUpgrade.cs`, `GoogleDriveServices.cs`, `GoogleOAuthServices.cs`, `RemoteGameDeletionService.cs`, `SynCore.Infrastructure.csproj` y 3 archivos de tests (`DriveScopeUpgradeOAuthTests`, `GoogleDrivePermissionUpgradeTests`, `RemoteDeletePermissionRecoveryTests`).
+- Solo en el árbol de trabajo (no en el checkpoint): `BuiltInGoogleOAuth.bin` (privado, esperado), `.gitignore`, `.nuget`, notas `DLSS5_*.md`, `CONTEXTO_PROYECTO_GAME_SYNC_HUB_v0.5.10.txt`, carpetas `tools/Controller*` y `Dlss5SwapperBackend/_DLSS5_Backup`, y carpetas anidadas anómalas `src/*/Codigo` (revisar; probable basura de copia).
+- Sin otras diferencias de código entre `Codigo/` y R3 (resto: solo finales de línea).
+
+## 4. Decisión tomada: opción B (2026-11-22)
+El bundle original es la fuente de verdad de R3. Se importó al repo `SynCore` conservando el commit `b88a9be`, el tag `v2.2.9-r3-final` y la rama archivada `codex/archive-oauth-publico-drive-file` (sin recrear nada).
+
+### Ubicaciones definitivas
+- **Carpeta de trabajo (abrir aquí Claude Code o Codex):** `C:\Users\Vector GP77\Desktop\Proyectos IA\SynCore-R3-Trabajo` (worktree del repo `SynCore`, rama `claude/r3-trabajo`, basada exactamente en R3).
+- Repo principal (`.git` compartido) con la carpeta original `Codigo` intacta (experimento Drive público, `.bin` privado y notas DLSS5 sin versionar): `C:\Users\Vector GP77\Desktop\Proyectos IA\SynCore`. No trabajar ahí.
+- Copia sellada (instalador, bundle, evidencias): `...\SynCore\Versiones\v2.2.9-r3-final`.
+- Ramas: `codex/syncore-2.2.9-r3-final` (=R3, no tocar), `codex/archive-oauth-publico-drive-file` (experimento archivado, no mezclar), `claude/r3-trabajo` (trabajo nuevo), `codex/v2.0.0` (historial antiguo y árbol sucio original).
+- El worktree no incluye `Versiones/`, `BuiltInGoogleOAuth.bin` ni artefactos privados; si hacen falta, tomarlos del repo principal con autorización.
+
+## 5. Registro de relevo
+| Fecha | Agente | Resumen | Pendiente |
+|---|---|---|---|
+| 2026-11-22 | Claude Code | Verificado bundle y comparado con `Codigo/`; creados AGENTS.md, CLAUDE.md y este documento. | — |
+| 2026-11-22 | Claude Code | Importado el bundle (opción B), creado el worktree `SynCore-R3-Trabajo` en rama `claude/r3-trabajo` desde R3; commit independiente con estos 3 documentos. Sin compilar ni tocar código. | Autorización explícita antes de cualquier desarrollo (VR). |
