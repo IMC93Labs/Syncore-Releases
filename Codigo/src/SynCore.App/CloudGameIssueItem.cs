@@ -8,6 +8,8 @@ public enum CloudIssueAction { None,ConfigureInstallation,ConfigureProtection,Ve
 public sealed record CloudGameIssueItem(GameCloudStatus Status)
 {
     public bool IsUninstalled=>(Status.Overall is "Falta localizar el juego" or "Pendiente de vincular")&&Status.CanLinkInstallation&&Status.RemoteProtocol==RemoteProtocolVersion.ResilientPackageV2&&!Status.CanReviewMigration;
+    // Installation is independent from sync state: a game can be fully synchronised and not installed here.
+    public bool IsNotInstalledHere=>Status.CanLinkInstallation;
     public bool HasIssue=>!MainWindow.PcCloudInformational(Status);
     public bool IsHealthy=>Status.Overall=="Todo sincronizado";
     public bool IsPending=>!HasIssue&&!IsUninstalled&&!IsHealthy;
@@ -15,7 +17,7 @@ public sealed record CloudGameIssueItem(GameCloudStatus Status)
     public string Accent=>HasIssue?"#F36B74":IsHealthy?"#BBFA18":"#9FAEB5";
     public string Summary=>IsUninstalled?"No instalado en este equipo; no es un error de sincronización.":Status.Overall switch
     {
-        "Todo sincronizado"=>"Partida y copias verificadas.",
+        "Todo sincronizado"=>IsNotInstalledHere?"Partida y copias verificadas. Juego no instalado en este equipo.":"Partida y copias verificadas.",
         "Paquete pendiente de verificación"=>"Falta comprobar el paquete; la partida local se conserva.",
         "Sincronización pendiente"=>"Hay trabajo pendiente; los reintentos se gestionan automáticamente.",
         "Sin conexión · Sincronización pendiente"=>"Sin conexión; la partida local y el trabajo pendiente se conservan.",
@@ -49,12 +51,14 @@ public sealed record CloudGameIssueItem(GameCloudStatus Status)
     };
 }
 
-public sealed record CloudIssueSummary(int Total,int Issues,int Uninstalled,int Pending,int Healthy)
+// Issues, Uninstalled (nothing local to verify yet), Pending and Healthy partition Total. NotInstalledHere overlaps them.
+public sealed record CloudIssueSummary(int Total,int Issues,int Uninstalled,int Pending,int Healthy,int NotInstalledHere)
 {
     public static CloudIssueSummary From(IEnumerable<GameCloudStatus> statuses)
     {
         var rows=statuses.Select(status=>new CloudGameIssueItem(status)).ToArray();
-        return new(rows.Length,rows.Count(row=>row.HasIssue),rows.Count(row=>row.IsUninstalled),rows.Count(row=>row.IsPending),rows.Count(row=>row.IsHealthy));
+        return new(rows.Length,rows.Count(row=>row.HasIssue),rows.Count(row=>row.IsUninstalled),rows.Count(row=>row.IsPending),rows.Count(row=>row.IsHealthy),rows.Count(row=>row.IsNotInstalledHere));
     }
-    public string Text=>$"{Total} juego{(Total==1?"":"s")} · {Issues} incidencia{(Issues==1?"":"s")} · {Uninstalled} sin instalar (no son errores) · {Pending} pendiente{(Pending==1?"":"s")} · {Healthy} correcto{(Healthy==1?"":"s")}";
+    public string Text=>$"{Total} juego{S(Total)} · {Issues} incidencia{S(Issues)} · {Pending} pendiente{S(Pending)} · {Healthy} correcto{S(Healthy)}"+(Uninstalled>0?$" · {Uninstalled} por vincular":"")+$" · {NotInstalledHere} sin instalar en este equipo (no es un error)";
+    private static string S(int count)=>count==1?"":"s";
 }

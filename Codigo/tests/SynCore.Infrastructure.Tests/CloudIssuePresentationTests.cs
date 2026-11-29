@@ -40,9 +40,27 @@ public sealed class CloudIssuePresentationTests
     {
         var vm=new MainViewModel(true);vm.CloudGames.Clear();var notifications=new List<string?>();vm.PropertyChanged+=(_,e)=>notifications.Add(e.PropertyName);
         vm.CloudGames.Add(Status("Todo sincronizado"));vm.CloudGames.Add(Status("Pendiente de vincular",true));vm.CloudGames.Add(Status("Paquete pendiente de verificación"));vm.CloudGames.Add(Status("Conflicto de partidas",true));
-        Assert.Equal(new CloudIssueSummary(4,1,1,1,1),vm.CloudIssuesSummary);Assert.True(vm.CloudIssueGames[0].HasIssue);Assert.True(vm.CloudIssueGames[1].IsPending);
+        Assert.Equal(new CloudIssueSummary(4,1,1,1,1,2),vm.CloudIssuesSummary);Assert.True(vm.CloudIssueGames[0].HasIssue);Assert.True(vm.CloudIssueGames[1].IsPending);
         Assert.Contains(nameof(MainViewModel.CloudIssueGames),notifications);Assert.Contains(nameof(MainViewModel.CloudIssuesSummary),notifications);
-        vm.CloudGames[3]=vm.CloudGames[3] with{Overall="Todo sincronizado"};Assert.Equal(new CloudIssueSummary(4,0,1,1,2),vm.CloudIssuesSummary);
+        vm.CloudGames[3]=vm.CloudGames[3] with{Overall="Todo sincronizado"};Assert.Equal(new CloudIssueSummary(4,0,1,1,2,2),vm.CloudIssuesSummary);
+    }
+    [Fact] public void SynchronisedGamesThatAreNotInstalledAreStillReportedAsNotInstalled()
+    {
+        var installed=Status("Todo sincronizado");var elsewhere=Status("Todo sincronizado",true);
+        var row=new CloudGameIssueItem(elsewhere);Assert.True(row.IsHealthy);Assert.True(row.IsNotInstalledHere);Assert.Contains("no instalado en este equipo",row.Summary);
+        Assert.DoesNotContain("no instalado",new CloudGameIssueItem(installed).Summary);
+        var summary=CloudIssueSummary.From(new[]{installed,elsewhere});Assert.Equal(new CloudIssueSummary(2,0,0,0,2,1),summary);
+        Assert.Equal("2 juegos · 0 incidencias · 0 pendientes · 2 correctos · 1 sin instalar en este equipo (no es un error)",summary.Text);
+    }
+    [Fact] public void WizardReviewShowsTheLauncherWhenNoExecutableWasIdentified()
+    {
+        var shortcut=new GameInstallation{LaunchPath=@"C:\Accesos ficticios\Juego.lnk",ShortcutPath=@"C:\Accesos ficticios\Juego.lnk"};
+        var text=AddGameWizardWindow.ReviewLaunchText(shortcut);Assert.Contains("Juego.lnk",text);Assert.Contains("no identificado",text);
+        Assert.DoesNotContain("se ha leído",AddGameWizardWindow.ReviewNoticeFor(shortcut));
+        var resolved=new GameInstallation{ResolvedExecutablePath=@"C:\Juegos ficticios\juego.exe",LaunchPath=shortcut.LaunchPath};
+        Assert.Equal(@"Ejecutable: C:\Juegos ficticios\juego.exe",AddGameWizardWindow.ReviewLaunchText(resolved));
+        Assert.Contains("se ha leído",AddGameWizardWindow.ReviewNoticeFor(resolved));
+        Assert.Contains("se localizará después",AddGameWizardWindow.ReviewLaunchText(new GameInstallation()));
     }
     [Fact] public void CloudActionsCanFindUninstalledGamesEvenWhenLibraryIsFiltered()
     {

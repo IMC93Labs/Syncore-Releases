@@ -18,7 +18,7 @@ public sealed class PhysicalPcCloudSummaryTests
     {
         var vm=Model();vm.CloudGames.Add(Healthy("Local A"));vm.CloudGames.Add(Healthy("Local B"));
         AddUninstalled(vm,uninstalledStatus,cloud);
-        Assert.Equal(new CloudIssueSummary(14,0,12,0,2),vm.CloudIssuesSummary);
+        Assert.Equal(new CloudIssueSummary(14,0,12,0,2,12),vm.CloudIssuesSummary);
         var window=new MainWindow(vm,true);
         try
         {

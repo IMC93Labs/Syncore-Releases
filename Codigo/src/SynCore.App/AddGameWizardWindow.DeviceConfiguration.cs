@@ -274,4 +274,18 @@ public partial class AddGameWizardWindow
         if(deviceConfiguring){e.Cancel=true;return;}
         base.OnClosing(e);
     }
+
+    private static string? KnownExecutable(GameInstallation installation)=>new[]{installation.ResolvedExecutablePath,installation.ExecutablePath}.FirstOrDefault(path=>!string.IsNullOrWhiteSpace(path));
+
+    // A shortcut or launcher can be playable even when no .exe could be identified behind it; say so instead of showing an empty line.
+    internal static string ReviewLaunchText(GameInstallation installation)
+    {
+        if(KnownExecutable(installation) is {} executable)return $"Ejecutable: {executable}";
+        var launch=new[]{installation.LaunchPath,installation.ShortcutPath,installation.LaunchUri}.FirstOrDefault(path=>!string.IsNullOrWhiteSpace(path));
+        return (launch is null?"Lanzador: se localizará después":$"Lanzador: {launch}")+"\nEjecutable: no identificado (algunas funciones podrían no estar disponibles)";
+    }
+
+    internal static string ReviewNoticeFor(GameInstallation installation)=>KnownExecutable(installation) is null
+        ?"Se creará una sola ficha local. No se ha iniciado ni modificado ningún archivo del juego."
+        :"Se creará una sola ficha local. El ejecutable solo se ha leído para obtener sus datos y no se ha iniciado ni modificado.";
 }
