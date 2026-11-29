@@ -15,11 +15,15 @@ public sealed record GameMultimediaRefreshResult(
         ? "Multimedia actualizada y alternativas renovadas."
         : CandidatesChanged
             ? "Nuevas alternativas multimedia disponibles."
-            : "La multimedia ya está actualizada.";
+            : CandidateCount==0
+                ? "No se encontraron imágenes. Prueba con otro nombre en «Buscar como»."
+                : "La multimedia ya está actualizada.";
 }
 
 public interface IGameMultimediaRefreshService
 {
+    /// <summary>Games whose title is, or resembles, the typed text. The player decides which one it is.</summary>
+    Task<IReadOnlyList<GameCandidate>> SearchSimilarAsync(string query,CancellationToken ct=default)=>Task.FromResult<IReadOnlyList<GameCandidate>>([]);
     Task<GameMultimediaRefreshResult> RefreshAsync(Game game,GameMetadata? steamMetadata=null,string? executableIcon=null,CancellationToken ct=default);
 }
 
@@ -47,6 +51,16 @@ public sealed class GameMultimediaRefreshService(
         return new(beforeAssets!=AssetFingerprint(game),beforeRanking!=afterRanking,Count(result.Rankings),result.Rankings);
     }
 
+    public async Task<IReadOnlyList<GameCandidate>> SearchSimilarAsync(string query,CancellationToken ct=default)
+    {
+        var provider=providers.FirstOrDefault(value=>value.ProviderId.Equals("steam-public",StringComparison.OrdinalIgnoreCase));
+        if(provider is null||string.IsNullOrWhiteSpace(query))return [];
+        var name=query.Trim();
+        var found=await SimilarTitleSearch.CompleteAsync(provider,name,await provider.SearchAsync(name,ct),ct);
+        var same=SimilarTitleSearch.FindSameTitle(found,name);
+        return found.Where(value=>!string.IsNullOrWhiteSpace(value.ExternalId)).OrderByDescending(value=>ReferenceEquals(value,same)).Take(8).ToArray();
+    }
+
     private async Task<GameMetadata?> TryLoadSteamAsync(Game game,CancellationToken ct)
     {
         var provider=providers.FirstOrDefault(value=>value.ProviderId.Equals(game.MetadataProviderId,StringComparison.OrdinalIgnoreCase))??providers.FirstOrDefault(value=>value.ProviderId.Equals("steam-public",StringComparison.OrdinalIgnoreCase));
@@ -56,7 +70,7 @@ public sealed class GameMultimediaRefreshService(
             var externalId=game.MetadataExternalId;
             if(string.IsNullOrWhiteSpace(externalId))
             {
-                var candidates=await provider.SearchAsync(game.Name,ct);externalId=FindSameTitle(candidates,game.Name)?.ExternalId;
+                var candidates=await SimilarTitleSearch.CompleteAsync(provider,game.Name,await provider.SearchAsync(game.Name,ct),ct);externalId=SimilarTitleSearch.FindSameTitle(candidates,game.Name)?.ExternalId;
                 if(string.IsNullOrWhiteSpace(externalId))return null;
             }
             return provider is IRefreshableGameMetadataProvider refreshable
@@ -66,19 +80,6 @@ public sealed class GameMultimediaRefreshService(
         catch(OperationCanceledException) when(ct.IsCancellationRequested){throw;}
         catch(Exception ex) when(IsRecoverableProviderFailure(ex)){return null;}
     }
-
-    // Stores decorate titles with emoji or trademark signs that nobody types. The words and numbers must still match
-    // exactly, so a demo or an add-on is never taken for the game; two different matches are treated as ambiguous.
-    internal static GameCandidate? FindSameTitle(IEnumerable<GameCandidate> candidates,string name)
-    {
-        var values=candidates.ToArray();
-        var exact=values.FirstOrDefault(value=>string.Equals(value.SuggestedName,name,StringComparison.OrdinalIgnoreCase));
-        if(exact is not null)return exact;
-        var wanted=TitleKey(name);if(wanted.Length==0)return null;
-        var same=values.Where(value=>TitleKey(value.SuggestedName)==wanted).DistinctBy(value=>value.ExternalId).Take(2).ToArray();
-        return same.Length==1?same[0]:null;
-    }
-    private static string TitleKey(string? title)=>new((title??"").Where(char.IsLetterOrDigit).Select(char.ToUpperInvariant).ToArray());
 
     private static async Task<T?> TryOptionalAsync<T>(Func<CancellationToken,Task<T?>> action,CancellationToken ct) where T:class
     {

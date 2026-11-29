@@ -96,7 +96,7 @@ public sealed class GameMetadataAssistant(IEnumerable<IGameMetadataProvider> pro
             foreach(var provider in providers)
             {
                 IReadOnlyList<GameCandidate> values;
-                try{values=await provider.SearchAsync(queries[queryIndex],ct);completed=true;if(values.Count==0&&provider is IFallbackGameMetadataSearchProvider fallback)values=await fallback.SearchFallbackAsync(queries[queryIndex],ct);}
+                try{values=await provider.SearchAsync(queries[queryIndex],ct);completed=true;values=await SimilarTitleSearch.CompleteAsync(provider,queries[queryIndex],values,ct);}
                 catch(OperationCanceledException){throw;}
                 catch(Exception ex){firstFailure??=ex;continue;}
                 foreach(var candidate in values.Where(value=>!value.IsNone))

@@ -309,7 +309,8 @@ public sealed partial class SteamPublicMetadataProvider:IProgressiveGameMetadata
     private sealed record ImageCandidate(string Url,byte[] Bytes,SteamImageInfo Info,double Score);
     private sealed record StorePageData(string? Title,string? Developer,string? Publisher,string? Description,DateTimeOffset? ReleaseDate,string? ImageUrl);
     [GeneratedRegex("<a[^>]*data-ds-appid=\"(?<id>\\d+)\"[^>]*>(?<body>[\\s\\S]*?)</a>",RegexOptions.IgnoreCase)]private static partial Regex Suggestion();
-    [GeneratedRegex("class=\"match_name\"[^>]*>(?<name>[\\s\\S]*?)</div>",RegexOptions.IgnoreCase)]private static partial Regex SuggestionName();
+    // Steam currently sends class="match_name " (trailing space), so further classes or spaces must be accepted.
+    [GeneratedRegex("class=\"match_name(?:\\s[^\"]*)?\"[^>]*>(?<name>[\\s\\S]*?)</div>",RegexOptions.IgnoreCase)]private static partial Regex SuggestionName();
     [GeneratedRegex("<img[^>]*src=\"(?<image>[^\"]*)\"",RegexOptions.IgnoreCase)]private static partial Regex SuggestionImage();
     [GeneratedRegex("<[^>]+>")]private static partial Regex Tags();
     [GeneratedRegex("[\\p{L}]+",RegexOptions.CultureInvariant)]private static partial Regex Words();
