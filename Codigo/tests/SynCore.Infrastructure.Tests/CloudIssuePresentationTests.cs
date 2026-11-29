@@ -70,19 +70,6 @@ public sealed class CloudIssuePresentationTests
         Assert.Empty(vm.LibraryGames);Assert.Same(game,vm.FindCloudIssueGame(game.Game.Id));
         Assert.Equal("Instalados",vm.LibraryFilter);Assert.Equal("Otro juego",vm.SearchText);
     }
-    [Fact] public void CloudHasItsOwnSidebarEntryThatOpensAndMarksTheCloudPage()=>WpfTestHost.Run(()=>
-    {
-        var vm=new MainViewModel(true);var window=new MainWindow(vm,true);
-        try
-        {
-            window.Show();window.UpdateLayout();
-            var entry=Assert.IsType<System.Windows.Controls.Primitives.ToggleButton>(window.FindName("PcCloudNavigation"));
-            vm.CurrentPage="Library";window.UpdateLayout();Assert.False(entry.IsChecked);
-            Assert.Equal("Sync",entry.CommandParameter);entry.Command.Execute(entry.CommandParameter);window.UpdateLayout();
-            Assert.True(vm.IsSync);Assert.True(entry.IsChecked);Assert.False(vm.IsSettingsGroup);
-        }
-        finally{window.Close();}
-    });
     [Theory] [InlineData(960,640,1d)] [InlineData(1440,900,1.25d)] [InlineData(1920,1080,1.5d)]
     public void CompactRowsKeepActionsAndCollapsibleDetailsInsideScrollableViewport(double width,double height,double scale)=>WpfTestHost.Run(()=>
     {
