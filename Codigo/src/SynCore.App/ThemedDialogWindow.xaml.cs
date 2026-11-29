@@ -97,8 +97,10 @@ public partial class ThemedDialogWindow : Window
     public static Choice ShowChoice(string title,string message,string primaryText,string secondaryText,string tertiaryText,Window? owner=null)
     {
         var theme=App.WindowTheme;if(theme is null){var result=MessageBox.Show(owner,message,title,MessageBoxButton.YesNoCancel);return result==MessageBoxResult.Yes?Choice.Primary:result==MessageBoxResult.No?Choice.Secondary:Choice.Tertiary;}
-        var dialog=new ThemedDialogWindow(title,message,true,theme,primaryText,secondaryText,true);dialog.ExtraButton.Content=tertiaryText;dialog.ExtraButton.Visibility=Visibility.Visible;owner??=Application.Current?.MainWindow;ApplyOwnerTheme(dialog,owner);if(owner is not null&&owner.IsVisible)dialog.Owner=owner;dialog.ShowDialog();return dialog.choice;
+        var dialog=new ThemedDialogWindow(title,message,true,theme,primaryText,secondaryText,true);dialog.ExtraButton.Content=tertiaryText;dialog.ExtraButton.Visibility=Visibility.Visible;dialog.Width=ThreeChoiceWidth;owner??=Application.Current?.MainWindow;ApplyOwnerTheme(dialog,owner);if(owner is not null&&owner.IsVisible)dialog.Owner=owner;dialog.ShowDialog();return dialog.choice;
     }
+    // Three actions need more room than the standard dialog; longer captions still wrap to a second row.
+    internal const double ThreeChoiceWidth=680;
     public static Choice ShowOldSaveSource(Window owner)
     {
         const string message="Se conserva el origen. La ruta local del juego se configurará después.";
