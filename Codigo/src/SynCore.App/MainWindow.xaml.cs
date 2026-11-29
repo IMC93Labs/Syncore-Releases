@@ -425,7 +425,7 @@ public partial class MainWindow : Window
         Game? restore=null;Game? recoveredLink=null;AddGameWizardWindow wizard;
         while(true)
         {
-            var draft=ViewModel.CreateDraft(candidate);wizard=new AddGameWizardWindow(draft.Game,draft.Installation,candidate,metadataProviders,windowTheme,paths,multimediaRefresh,visualSelector,assets){Owner=this};if(wizard.ShowDialog()!=true)return;
+            var draft=ViewModel.CreateDraft(candidate);wizard=new AddGameWizardWindow(draft.Game,draft.Installation,candidate,metadataProviders,windowTheme,paths,multimediaRefresh,visualSelector,assets){Owner=this};wizard.RememberedSetupLookup=ViewModel.FindRememberedSetupAsync;if(wizard.ShowDialog()!=true)return;
             Game? matched=null;if(wizard.ConfirmedCandidate?.IsRemoteCandidate==true)matched=await ViewModel.FindGameByExternalIdentityAsync(wizard.ConfirmedCandidate.ProviderId!,wizard.ConfirmedCandidate.ExternalId!);else if(candidate.DuplicateGameId is{ } matchedId)matched=await ViewModel.GetMatchedGameAsync(matchedId);
             if(matched is not null&&!matched.IsRemovedFromLibrary)
             {
