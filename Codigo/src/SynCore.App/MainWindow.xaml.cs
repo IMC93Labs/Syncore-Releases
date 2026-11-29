@@ -117,6 +117,20 @@ public partial class MainWindow : Window
     private void UpdateLibraryViewIndicator(bool grid){LibraryViewToggleButton.Content=grid?"\uE8FD":"\uE80A";LibraryViewToggleButton.ToolTip=grid?"Cambiar a lista":"Cambiar a cuadrícula";}
     private void PcLibraryNavigation_Click(object sender,RoutedEventArgs e){ViewModel.LibraryFilter="Todos";ViewModel.NavigateCommand.Execute("Library");}
     private void PcFavoritesNavigation_Click(object sender,RoutedEventArgs e){ViewModel.LibraryFilter="Favoritos";ViewModel.NavigateCommand.Execute("Library");}
+    // The "more actions" button opens the card's own context menu, so mouse, keyboard and right click share one list.
+    private void PcMoreActions_Click(object sender,RoutedEventArgs e)
+    {
+        if(sender is not FrameworkElement button)return;
+        e.Handled=true;
+        DependencyObject? current=button;
+        while(current is not null&&current is not FrameworkElement{ContextMenu:not null})current=System.Windows.Media.VisualTreeHelper.GetParent(current);
+        if(current is not FrameworkElement{ContextMenu:{} menu} owner)return;
+        var anchor=button.TranslatePoint(new Point(0,button.ActualHeight+2),owner);
+        menu.PlacementTarget=owner;menu.Placement=System.Windows.Controls.Primitives.PlacementMode.Relative;menu.HorizontalOffset=anchor.X;menu.VerticalOffset=anchor.Y;
+        RoutedEventHandler? restore=null;
+        restore=(_,_)=>{menu.Closed-=restore;menu.Placement=System.Windows.Controls.Primitives.PlacementMode.MousePoint;menu.HorizontalOffset=0;menu.VerticalOffset=0;};
+        menu.Closed+=restore;menu.IsOpen=true;
+    }
     private void PcArtwork_SizeChanged(object sender,SizeChangedEventArgs e){if(sender is FrameworkElement element)element.Clip=new RectangleGeometry(new Rect(0,0,e.NewSize.Width,e.NewSize.Height),12,12);}
     internal static (string Text,string Color) PcCloudPresentation(bool connected,bool loading,bool error,IReadOnlyList<GameCloudStatus> games)
     {
