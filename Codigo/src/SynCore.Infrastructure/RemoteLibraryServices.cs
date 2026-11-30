@@ -1016,7 +1016,14 @@ public sealed class RemoteLibraryService(
     private async Task ReportProfileFailureAsync(string gameId,string operation,Exception ex,CancellationToken ct)
     {
         if(audit is null)return;
-        try{await audit.AppendAsync(new AuditEntry{EventType="GameProfileSync",Operation=operation,Result="Deferred",Message=$"Ficha {gameId}: {ex.GetType().Name}. {ex.Message}"},ct);}
+        try
+        {
+            // The player knows the game by its name, also inside the error text, which may quote its folder.
+            var name=Guid.TryParse(gameId,out var id)?(await games.GetAsync(id,ct))?.Name:null;var label=string.IsNullOrWhiteSpace(name)?"un juego sin nombre":$"«{name}»";
+            var detail=string.IsNullOrWhiteSpace(gameId)?ex.Message:ex.Message.Replace(gameId,name??"juego",StringComparison.OrdinalIgnoreCase);
+            if(Guid.TryParse(gameId,out id))detail=detail.Replace(id.ToString("N"),name??"juego",StringComparison.OrdinalIgnoreCase).Replace(id.ToString("D"),name??"juego",StringComparison.OrdinalIgnoreCase);
+            await audit.AppendAsync(new AuditEntry{EventType="GameProfileSync",Operation=operation,Result="Deferred",Message=$"Ficha de {label}: {ex.GetType().Name}. {detail}"},ct);
+        }
         catch(Exception failure)when(failure is not OperationCanceledException){System.Diagnostics.Debug.WriteLine($"Audit unavailable: {failure.Message}");}
     }
 

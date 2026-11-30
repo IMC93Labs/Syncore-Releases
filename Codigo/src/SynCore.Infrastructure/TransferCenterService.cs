@@ -45,7 +45,7 @@ public sealed record TransferCenterSnapshot(IReadOnlyList<TransferOperationSnaps
     {
         get
         {
-            var games=LogicalGameGroups().Select(group=>group.Select(value=>value.GameName).FirstOrDefault(value=>!string.IsNullOrWhiteSpace(value))??$"Juego {group.First().GameId!.Value.ToString("N")[..8]}").ToArray();
+            var games=LogicalGameGroups().Select(group=>group.Select(value=>value.GameName).FirstOrDefault(value=>!string.IsNullOrWhiteSpace(value))??"Juego sin nombre").ToArray();
             return games.Length switch{0=>"Google Drive",1=>games[0],_=>$"{games.Length} juegos"};
         }
     }
@@ -75,6 +75,15 @@ public sealed class TransferCenterService
     private readonly ILogger<TransferCenterService>? logger;
     private CancellationTokenSource? activityNoticeDelay;private bool activityNoticeHidden;
     public TransferCenterService(ISettingsRepository? settings=null,ILogger<TransferCenterService>? logger=null){this.settings=settings;this.logger=logger;}
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<Guid,string> gameNames=new();
+    /// <summary>Operations that only know the game's identifier are shown with its name.</summary>
+    public void RememberGameNames(IEnumerable<Game> games){foreach(var game in games)if(!string.IsNullOrWhiteSpace(game.Name))gameNames[game.Id]=game.Name;}
+    private string? NameFor(Guid? gameId,string? gameName)
+    {
+        if(gameId is not {} id)return gameName;
+        if(!string.IsNullOrWhiteSpace(gameName)){gameNames[id]=gameName;return gameName;}
+        return gameNames.TryGetValue(id,out var known)?known:gameName;
+    }
     private readonly AsyncLocal<int> backgroundDepth=new();
     private readonly HashSet<Guid> backgroundOperations=[];
     public IDisposable EnterBackgroundWork(){var before=backgroundDepth.Value;backgroundDepth.Value=before+1;return new BackgroundScope(()=>backgroundDepth.Value=before);}
@@ -118,7 +127,7 @@ public sealed class TransferCenterService
 
     public void StartOrUpdate(Guid operationId,Guid? gameId,string? gameName,string operation,TransferStage stage,long transferred=0,long? total=null,string? currentItem=null,bool acquireReference=false)
     {
-        TransferCenterSnapshot value;lock(gate){if(operations.Count==0&&completionDelay is null)ResetActivityNotice();completionDelay?.Cancel();completionDelay?.Dispose();completionDelay=null;if(operations.TryGetValue(operationId,out var prior)){if(acquireReference)references[operationId]=references.GetValueOrDefault(operationId,1)+1;var updated=prior with{GameId=gameId??prior.GameId,GameName=string.IsNullOrWhiteSpace(gameName)?prior.GameName:gameName,Operation=prior.GameId.HasValue?prior.Operation:operation,Stage=stage,BytesTransferred=transferred,TotalBytes=total??prior.TotalBytes,Error=null,CurrentItem=currentItem??prior.CurrentItem};operations[operationId]=updated;if(IsRealProgress(prior,updated))progressActivity[operationId]=DateTimeOffset.UtcNow;}else{references[operationId]=1;if(backgroundDepth.Value>0)backgroundOperations.Add(operationId);operations[operationId]=new(operationId,gameId,gameName??"",operation,stage,transferred,total,null,currentItem);progressActivity[operationId]=DateTimeOffset.UtcNow;}value=Rebuild(false);}Publish(value,false);
+        gameName=NameFor(gameId,gameName);TransferCenterSnapshot value;lock(gate){if(operations.Count==0&&completionDelay is null)ResetActivityNotice();completionDelay?.Cancel();completionDelay?.Dispose();completionDelay=null;if(operations.TryGetValue(operationId,out var prior)){if(acquireReference)references[operationId]=references.GetValueOrDefault(operationId,1)+1;var updated=prior with{GameId=gameId??prior.GameId,GameName=string.IsNullOrWhiteSpace(gameName)?prior.GameName:gameName,Operation=prior.GameId.HasValue?prior.Operation:operation,Stage=stage,BytesTransferred=transferred,TotalBytes=total??prior.TotalBytes,Error=null,CurrentItem=currentItem??prior.CurrentItem};operations[operationId]=updated;if(IsRealProgress(prior,updated))progressActivity[operationId]=DateTimeOffset.UtcNow;}else{references[operationId]=1;if(backgroundDepth.Value>0)backgroundOperations.Add(operationId);operations[operationId]=new(operationId,gameId,gameName??"",operation,stage,transferred,total,null,currentItem);progressActivity[operationId]=DateTimeOffset.UtcNow;}value=Rebuild(false);}Publish(value,false);
     }
     public void Report(Guid operationId,TransferStage stage,long transferred=0,long? total=null,string? operation=null)
     {

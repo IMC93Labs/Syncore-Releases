@@ -12,6 +12,15 @@ public sealed class TransferCenterV0522Tests:IDisposable
     private readonly string root=Path.Combine(Path.GetTempPath(),"GameSyncHub-v0522",Guid.NewGuid().ToString("N"));
     public void Dispose(){SqliteConnection.ClearAllPools();if(Directory.Exists(root))Directory.Delete(root,true);}
 
+    [Fact] public void AnOperationThatOnlyKnowsTheIdentifierIsShownWithTheGameName()
+    {
+        var center=new TransferCenterService();var game=new SynCore.Core.Game{Name="Tavern Keeper"};var unknown=new TransferCenterService();
+        center.RememberGameNames([game]);center.StartOrUpdate(Guid.NewGuid(),game.Id,"","Datos de Google Drive",TransferStage.Uploading,1,10);
+        Assert.Equal("Tavern Keeper",center.Current.PrimaryGameName);
+        unknown.StartOrUpdate(Guid.NewGuid(),game.Id,"","Datos de Google Drive",TransferStage.Uploading,1,10);
+        Assert.Equal("Juego sin nombre",unknown.Current.PrimaryGameName);
+    }
+
     [Fact] public void MultipleRealOperationsNeverReportSynchronizedPrematurely()
     {
         var center=new TransferCenterService();var first=Guid.NewGuid();var second=Guid.NewGuid();var gameA=Guid.NewGuid();var gameB=Guid.NewGuid();center.StartOrUpdate(first,gameA,"Juego A","Current / Previous",TransferStage.Uploading,0,100);center.StartOrUpdate(second,gameB,"Juego B","Metadata y multimedia",TransferStage.Preparing);center.Report(first,TransferStage.Uploading,68,100);Assert.Equal(2,center.Current.PendingCount);Assert.Equal(68,center.Current.Operations.Single(value=>value.OperationId==first).Percentage);Assert.StartsWith("Sincronizando",center.Current.GlobalStatus);center.Complete(first);Assert.True(center.Current.HasBlockingWork);Assert.NotEqual("Todo sincronizado",center.Current.GlobalStatus);center.Report(second,TransferStage.Verifying);center.Complete(second);Assert.False(center.Current.HasBlockingWork);Assert.False(center.Current.JustCompleted);Assert.Equal("Todo sincronizado",center.Current.GlobalStatus);
