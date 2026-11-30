@@ -68,6 +68,15 @@ internal sealed class ConsoleFileBrowser
         finally{writes.Release();}
     }
     internal static bool Compatible(string path)=>new[]{".exe",".lnk",".bat",".cmd"}.Contains(System.IO.Path.GetExtension(path),StringComparer.OrdinalIgnoreCase);
+    // Installers, uninstallers, crash reporters and runtime setups that sit next to games.
+    // Deliberately narrow: words such as "launcher" or "update" can name the file that starts a game.
+    private static readonly string[] HelperTokens=["uninstall","unitycrashhandler","crashhandler","crashreport","crashpad","vcredist","vc_redist","redistributable","dxsetup","dxwebsetup","prereqsetup","ue4prereq","dotnetfx","oalinst"];
+    internal static bool IsHelperProgram(string path)
+    {
+        var name=System.IO.Path.GetFileNameWithoutExtension(path).ToLowerInvariant();
+        return name is "setup" or "installer"||name.StartsWith("unins",StringComparison.Ordinal)||name.StartsWith("setup_",StringComparison.Ordinal)||name.StartsWith("setup-",StringComparison.Ordinal)
+            ||HelperTokens.Any(token=>name.Contains(token,StringComparison.Ordinal));
+    }
     internal static async IAsyncEnumerable<IReadOnlyList<ConsoleFileEntry>> EnumerateAsync(string path,bool foldersOnly,[EnumeratorCancellation]CancellationToken ct=default)
     {
         // A bounded channel prevents a fast disk from flooding the dispatcher.

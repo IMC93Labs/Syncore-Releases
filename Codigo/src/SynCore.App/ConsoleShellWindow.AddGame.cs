@@ -20,11 +20,15 @@ public partial class ConsoleShellWindow
             if(consoleAddGame.IsOpen&&!ConsoleEditor.IsOpen&&IsActive&&gamepad is IConsoleFilePagingState state&&state.FileBrowserPageDirection is not 0&&Environment.TickCount64>=nextBrowserPage)
             {nextBrowserPage=Environment.TickCount64+180;consoleAddGame.HandleAction(state.FileBrowserPageDirection>0?ConsoleAction.End:ConsoleAction.Home);}
         };
-        ShellView.AddGameRequested+=async()=>
+        // Reached from the quick menu and from the last card of the carousel.
+        async void OpenAddGame()
         {
-            if(source.HasActiveSession||consoleAddGame.IsOpen)return;
+            // The controller is also heard while another window is in front, for example while returning from a
+            // game. The file browser takes the focus, so it must never open behind the player's back.
+            if(source.HasActiveSession||consoleAddGame.IsOpen||!IsActive)return;
             viewModel.Open(ConsoleView.Library);consoleAddGame.ReducedMotion=viewModel.ReducedAnimations;browserPaging.Start();await consoleAddGame.OpenAsync();
-        };
+        }
+        ShellView.AddGameRequested+=OpenAddGame;viewModel.AddGameRequested+=OpenAddGame;
         consoleAddGame.KeyboardRequested+=(title,value,commit,closed)=>{ConsoleEditor.SetAddGameLayout(true,viewModel);ConsoleEditor.OpenTextKeyboard(title,value,commit,()=>{ConsoleEditor.SetAddGameLayout(false);closed();});};
         consoleAddGame.Closed+=()=>{browserPaging.Stop();viewModel.Open(ConsoleView.Library);ShellView.FocusCurrentView(viewModel);};
         consoleAddGame.Added+=async id=>

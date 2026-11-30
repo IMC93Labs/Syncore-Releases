@@ -18,13 +18,13 @@ public sealed class ConsoleAddGameFlowTests
         var paths=new AppPaths(false,explicitDataRoot:Path.Combine(root,"profile"));var library=new FakeLibrary(duplicate);
         using var view=new ConsoleAddGameView(library,paths,[],null,null,null,new GameMetadataAssistant([]));var host=new Window{Content=view,Width=1280,Height=720,Left=-10000,ShowActivated=false,ShowInTaskbar=false};host.Show();Guid? added=null;view.Added+=id=>added=id;
         await view.OpenAsync();var browser=Walk<ConsoleFileBrowserView>(view).Single();await browser.NavigateAsync(root);view.KeyboardRequested+=(_,_,commit,closed)=>{commit("Ficticio");closed();};view.HandleAction(ConsoleAction.Copies);await Until(()=>browser.VisibleCount==1);view.HandleAction(ConsoleAction.Accept);
-        await Until(()=>!Field<bool>(view,"busy")&&Field<bool>(view,"choosingMetadata"));view.HandleAction(ConsoleAction.Down);view.HandleAction(ConsoleAction.Accept);
+        await Until(()=>!Field<bool>(view,"busy")&&Field<bool>(view,"choosingMetadata"));Assert.True(Field<bool>(view,"candidateNavigation"));view.HandleAction(ConsoleAction.Accept);
         await Until(()=>!Field<bool>(view,"busy")&&Field<int>(view,"wizardPage")==1);
         Assert.Equal(0,library.Saves);Assert.True(view.IsOpen);
-        // Multimedia page starts on Next; saving remains a separate, optional step.
+        // The review page starts on Continue; saving remains a separate, optional step.
         view.HandleAction(ConsoleAction.Accept);Assert.Equal(2,Field<int>(view,"wizardPage"));Assert.Equal(0,library.Saves);
-        view.HandleAction(ConsoleAction.Right);view.HandleAction(ConsoleAction.Accept);Assert.True(Field<bool>(view,"final"));Assert.Equal(0,library.Saves);
-        if(cancel){view.HandleAction(ConsoleAction.Back);Assert.Equal(2,Field<int>(view,"wizardPage"));view.HandleAction(ConsoleAction.Down);view.HandleAction(ConsoleAction.Right);view.HandleAction(ConsoleAction.Accept);Assert.False(view.IsOpen);Assert.Equal(0,library.Saves);}
+        view.HandleAction(ConsoleAction.Down);view.HandleAction(ConsoleAction.Accept);Assert.True(Field<bool>(view,"final"));Assert.Equal(0,library.Saves);
+        if(cancel){view.HandleAction(ConsoleAction.Back);Assert.Equal(2,Field<int>(view,"wizardPage"));view.HandleAction(ConsoleAction.Down);view.HandleAction(ConsoleAction.Down);view.HandleAction(ConsoleAction.Right);view.HandleAction(ConsoleAction.Accept);Assert.False(view.IsOpen);Assert.Equal(0,library.Saves);}
         else
         {
             view.HandleAction(ConsoleAction.Accept);await Until(()=>!Field<bool>(view,"busy"));
@@ -71,17 +71,18 @@ public sealed class ConsoleAddGameFlowTests
         var host=new Window{Content=view,Width=1280,Height=720,Left=-10000,ShowActivated=false,ShowInTaskbar=false};host.Show();await view.OpenAsync();
         Field<ConsoleFileBrowserView>(view,"browser").Close();Set(view,"game",new Game{Name="Ficticio"});Set(view,"installation",new GameInstallation());Set(view,"analysis",new GameCandidate{SuggestedName="Ficticio",SourcePath=Path.Combine(root,"Ficticio.exe")});
         var search=(Task)typeof(ConsoleAddGameView).GetMethod("SearchMetadataAsync",BindingFlags.NonPublic|BindingFlags.Instance)!.Invoke(view,["Ficticio"])!;await search;
-        await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Loaded);host.UpdateLayout();var actionButtons=Field<List<Button>>(view,"actions");Assert.Equal(0,Field<int>(view,"focus"));Assert.Same(actionButtons[0],System.Windows.Input.FocusManager.GetFocusedElement(host));
-        var options=actionButtons.Skip(4).ToArray();Assert.Equal(4,options.Length);Assert.All(options,button=>Assert.Equal(options[0].TranslatePoint(new Point(),view).Y,button.TranslatePoint(new Point(),view).Y,3));
-        var list=Field<ListBox>(view,"candidates");var remote=list.Items.Cast<GameCandidate>().First(x=>x.ProviderId=="fixture");list.SelectedItem=remote;
+        await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Loaded);host.UpdateLayout();
+        // The first store result is preselected and focused: A confirms it without moving.
+        var list=Field<ListBox>(view,"candidates");Assert.True(Field<bool>(view,"candidateNavigation"));Assert.Equal("fixture",((GameCandidate)list.SelectedItem).ProviderId);
+        Assert.IsType<ListBoxItem>(System.Windows.Input.FocusManager.GetFocusedElement(host));
         await Until(()=>Field<GameCandidate?>(view,"chosen")?.ExternalId=="remote-1");Assert.True(provider.Searches>0);Assert.True(provider.Details>0);Assert.Equal("Descripción verificada del proveedor",Field<Game>(view,"game").Description);
-        Assert.False(Field<bool>(view,"candidateNavigation"));
-        view.HandleAction(ConsoleAction.Right);Assert.Equal(1,Field<int>(view,"focus"));view.HandleAction(ConsoleAction.Left);Assert.Equal(0,Field<int>(view,"focus"));
-        view.HandleAction(ConsoleAction.Down);Assert.True(Field<bool>(view,"candidateNavigation"));
-        view.HandleAction(ConsoleAction.Down);Assert.Equal(4,Field<int>(view,"focus"));Assert.False(Field<bool>(view,"candidateNavigation"));
-        view.HandleAction(ConsoleAction.Right);Assert.Equal(5,Field<int>(view,"focus"));view.HandleAction(ConsoleAction.Up);Assert.True(Field<bool>(view,"candidateNavigation"));
-        view.HandleAction(ConsoleAction.Up);Assert.Equal(0,Field<int>(view,"focus"));Assert.False(Field<bool>(view,"candidateNavigation"));
-        foreach(var image in Field<Dictionary<VisualAssetLogicalType,Image>>(view,"mediaImages").Values)Assert.True(image.Height>=180);
+        Assert.Empty(Field<Dictionary<VisualAssetLogicalType,Image>>(view,"mediaImages"));
+        view.HandleAction(ConsoleAction.Down);Assert.False(Field<bool>(view,"candidateNavigation"));Assert.Equal(0,Field<int>(view,"focus"));
+        view.HandleAction(ConsoleAction.Right);Assert.Equal(1,Field<int>(view,"focus"));view.HandleAction(ConsoleAction.Down);Assert.Equal(3,Field<int>(view,"focus"));
+        view.HandleAction(ConsoleAction.Down);Assert.Equal(3,Field<int>(view,"focus"));view.HandleAction(ConsoleAction.Up);Assert.Equal(0,Field<int>(view,"focus"));
+        view.HandleAction(ConsoleAction.Up);Assert.True(Field<bool>(view,"candidateNavigation"));
+        view.HandleAction(ConsoleAction.Accept);await Until(()=>!Field<bool>(view,"busy")&&Field<int>(view,"wizardPage")==1);
+        var actionButtons=Field<List<Button>>(view,"actions");Assert.Equal("Continuar",actionButtons[Field<int>(view,"focus")].ToolTip);
         host.Close();
     });
     [Theory][InlineData(1280,720)][InlineData(1024,576)][InlineData(853,480)][InlineData(1920,1080)][InlineData(2560,1440)][InlineData(3840,2160)]
@@ -114,10 +115,10 @@ public sealed class ConsoleAddGameFlowTests
         var host=new Window{Content=view,Width=1280,Height=720,Left=-10000,ShowActivated=false,ShowInTaskbar=false};host.Show();await view.OpenAsync();Field<ConsoleFileBrowserView>(view,"browser").Close();
         Set(view,"game",new Game{Name="Ficticio"});Set(view,"installation",new GameInstallation());Set(view,"analysis",new GameCandidate{SuggestedName="Ficticio",SourcePath=Path.Combine(paths.Root,"Ficticio.exe")});await (Task)typeof(ConsoleAddGameView).GetMethod("SearchMetadataAsync",BindingFlags.NonPublic|BindingFlags.Instance)!.Invoke(view,["Ficticio"])!;
         var values=Enumerable.Range(0,10).Select(i=>new GameCandidate{SuggestedName="Ficticio "+i}).ToArray();typeof(ConsoleAddGameView).GetMethod("SetCandidates",BindingFlags.NonPublic|BindingFlags.Instance)!.Invoke(view,[values,null]);
-        var list=Field<ListBox>(view,"candidates");view.HandleAction(ConsoleAction.Down);
+        var list=Field<ListBox>(view,"candidates");
         Assert.True(Field<bool>(view,"candidateNavigation"));
         for(var i=1;i<=10;i++){view.HandleAction(ConsoleAction.Right);Assert.Same(values[i%10],list.SelectedItem);Assert.InRange(list.Items.Count,1,3);}
-        view.HandleAction(ConsoleAction.NextPage);Assert.Same(values[3],list.SelectedItem);view.HandleAction(ConsoleAction.Down);Assert.Equal(4,Field<int>(view,"focus"));
+        view.HandleAction(ConsoleAction.NextPage);Assert.Same(values[3],list.SelectedItem);view.HandleAction(ConsoleAction.Down);Assert.Equal(0,Field<int>(view,"focus"));Assert.False(Field<bool>(view,"candidateNavigation"));
         host.Close();
     });
     [Fact] public void AdditionalEditorAndKeyboardFitOnlyDuringAddGame()=>WpfTestHost.Run(async()=>
@@ -196,6 +197,77 @@ public sealed class ConsoleAddGameFlowTests
     private static T Field<T>(object value,string name)=>(T)value.GetType().GetField(name,BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(value)!;
     private static async Task Until(Func<bool> condition){var deadline=DateTime.UtcNow.AddSeconds(8);while(!condition()&&DateTime.UtcNow<deadline)await Task.Delay(10);Assert.True(condition());}
     private static IEnumerable<T> Walk<T>(DependencyObject parent)where T:DependencyObject{for(int i=0;i<VisualTreeHelper.GetChildrenCount(parent);i++){var c=VisualTreeHelper.GetChild(parent,i);if(c is T v)yield return v;foreach(var child in Walk<T>(c))yield return child;}}
+    private static async Task<(ConsoleAddGameView View,Window Host)> OpenOnGame(FakeLibrary library,string root)
+    {
+        var paths=new AppPaths(false,explicitDataRoot:Path.Combine(root,"profile"));
+        var view=new ConsoleAddGameView(library,paths,[],null,null,null,new GameMetadataAssistant([]));
+        var host=new Window{Content=view,Width=1280,Height=720,Left=-10000,ShowActivated=false,ShowInTaskbar=false};host.Show();await view.OpenAsync();Field<ConsoleFileBrowserView>(view,"browser").Close();
+        Set(view,"game",new Game{Name="Ficticio"});Set(view,"installation",new GameInstallation{LaunchPath=Path.Combine(root,"Ficticio.exe")});Set(view,"analysis",new GameCandidate{SuggestedName="Ficticio",SourcePath=Path.Combine(root,"Ficticio.exe")});
+        return (view,host);
+    }
+    private static void Show(ConsoleAddGameView view,string method)=>typeof(ConsoleAddGameView).GetMethod(method,BindingFlags.NonPublic|BindingFlags.Instance)!.Invoke(view,null);
+    private static string Focused(ConsoleAddGameView view)=>(string)Field<List<Button>>(view,"actions")[Field<int>(view,"focus")].ToolTip;
+    private static string FreshRoot(string name){var root=Path.Combine(Path.GetTempPath(),name,Guid.NewGuid().ToString("N"));Directory.CreateDirectory(root);return root;}
+
+    [Fact] public void ARememberedSaveFolderIsSuggestedFirstAndOnlyUsedWhenChosen()
+    {
+        var root=FreshRoot("SynCore-Wizard-Remembered");
+        WpfTestHost.Run(async()=>
+        {
+            var library=new FakeLibrary(false){Remembered=new RememberedGameSetup("Ficticio",root,null,null)};
+            var (view,host)=await OpenOnGame(library,root);using var owned=view;
+            Show(view,"ShowSavePage");await Until(()=>Field<List<Button>>(view,"actions").Any(button=>((string)button.ToolTip).StartsWith("Usar la carpeta recordada")));
+            Assert.StartsWith("Usar la carpeta recordada · "+root,Focused(view));Assert.Null(Field<string?>(view,"savePath"));Assert.Contains("existe en este equipo",Field<TextBlock>(view,"message").Text);
+            view.HandleAction(ConsoleAction.Down);Assert.Equal("Elegir carpeta de partidas",Focused(view));view.HandleAction(ConsoleAction.Down);Assert.StartsWith("No conozco la ruta",Focused(view));
+            view.HandleAction(ConsoleAction.Up);view.HandleAction(ConsoleAction.Up);view.HandleAction(ConsoleAction.Accept);
+            Assert.True(Field<bool>(view,"final"));Assert.Equal(root,Field<string?>(view,"savePath"));Assert.Equal(0,library.Saves);
+            view.HandleAction(ConsoleAction.Back);Assert.Equal(2,Field<int>(view,"wizardPage"));Assert.StartsWith("Continuar con esta carpeta",Focused(view));
+            host.Close();
+        });
+    }
+
+    [Fact] public void TechnicalSettingsStayBehindAdvancedAndContinueComesFirst()
+    {
+        var root=FreshRoot("SynCore-Wizard-Advanced");
+        WpfTestHost.Run(async()=>
+        {
+            var (view,host)=await OpenOnGame(new FakeLibrary(false),root);using var owned=view;
+            Show(view,"ShowReview");await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Loaded);
+            var actions=Field<List<Button>>(view,"actions");
+            Assert.Equal("Continuar",Focused(view));Assert.DoesNotContain(actions,button=>((string)button.ToolTip).StartsWith("Argumentos"));
+            view.HandleAction(ConsoleAction.Down);Assert.StartsWith("Nombre:",Focused(view));view.HandleAction(ConsoleAction.Down);Assert.Equal("Opciones avanzadas",Focused(view));
+            view.HandleAction(ConsoleAction.Accept);
+            Assert.Equal("Ocultar opciones avanzadas",Focused(view));Assert.Contains(actions,button=>((string)button.ToolTip).StartsWith("Argumentos"));
+            view.HandleAction(ConsoleAction.Down);Assert.StartsWith("Argumentos",Focused(view));view.HandleAction(ConsoleAction.Right);Assert.StartsWith("Carpeta de trabajo",Focused(view));
+            view.HandleAction(ConsoleAction.Down);Assert.Equal("Volver",Focused(view));view.HandleAction(ConsoleAction.Right);Assert.Equal("Cancelar",Focused(view));
+            host.UpdateLayout();var footer=Field<TextBlock>(view,"message").TranslatePoint(new Point(),view).Y;
+            foreach(var button in actions)Assert.True(button.TransformToAncestor(view).TransformBounds(new Rect(button.RenderSize)).Bottom<=footer+1,(string)button.ToolTip);
+            host.Close();
+        });
+    }
+
+    [Theory]
+    [InlineData("setup.exe",true)][InlineData("Setup_Game.exe",true)][InlineData("unins000.exe",true)][InlineData("UnityCrashHandler64.exe",true)]
+    [InlineData("CrashReportClient.exe",true)][InlineData("vc_redist.x64.exe",true)][InlineData("DXSETUP.exe",true)]
+    [InlineData("Launcher.exe",false)][InlineData("GameUpdater.exe",false)][InlineData("SetupShop.exe",false)][InlineData("Aviassembly.exe",false)]
+    public void OnlyKnownInstallersAndToolsAreTreatedAsHelpers(string name,bool helper)=>Assert.Equal(helper,ConsoleFileBrowser.IsHelperProgram(@"C:\Juegos\"+name));
+
+    [Fact] public void TheBrowserHidesHelpersAndCanShowEverything()
+    {
+        var root=FreshRoot("SynCore-Browser-Helpers");var games=Directory.CreateDirectory(Path.Combine(root,"juegos")).FullName;
+        foreach(var name in new[]{"Aviassembly.exe","setup.exe","unins000.exe"})File.WriteAllText(Path.Combine(games,name),"never execute");
+        WpfTestHost.Run(async()=>
+        {
+            var (view,host)=await OpenOnGame(new FakeLibrary(false),root);using var owned=view;
+            var browser=Field<ConsoleFileBrowserView>(view,"browser");await browser.OpenAsync();await browser.NavigateAsync(games);
+            await Until(()=>browser.VisibleCount==1);Assert.Contains("2 instaladores o herramientas ocultos",Field<TextBlock>(browser,"status").Text);
+            typeof(ConsoleFileBrowserView).GetMethod("ToggleHelpers",BindingFlags.NonPublic|BindingFlags.Instance)!.Invoke(browser,null);
+            await Until(()=>browser.VisibleCount==3);Assert.DoesNotContain("ocultos",Field<TextBlock>(browser,"status").Text);
+            Assert.Contains(Field<Button[]>(browser,"optionButtons"),button=>(string)button.ToolTip=="Ocultar instaladores y herramientas");
+            host.Close();
+        });
+    }
+
     private sealed class FakeLibrary(bool duplicate):IConsoleAddGameLibrary
     {
         private readonly List<LibraryGameItem> games=[];private readonly Game existing=new(){Name="Existing"};public int Saves;
@@ -212,5 +284,7 @@ public sealed class ConsoleAddGameFlowTests
         public Task RefreshAsync()=>Task.CompletedTask;
         public Task<SaveProfileAssociationResult> AssociateSaveAsync(Guid id,string path,bool confirm)=>throw new InvalidOperationException("No real saves");
         public Task<JunctionResult> PrepareJunctionAsync(SaveProfile profile)=>throw new InvalidOperationException("No real junctions");
+        public RememberedGameSetup? Remembered;
+        public Task<RememberedGameSetup?> FindRememberedSetupAsync(Game game)=>Task.FromResult(Remembered);
     }
 }

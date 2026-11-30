@@ -77,6 +77,7 @@ public sealed class ConsoleShellViewModel : INotifyPropertyChanged,IDisposable
 
     public event PropertyChangedEventHandler? PropertyChanged;
     public event Action<LibraryGameItem>? PlayRequested;
+    public event Action? AddGameRequested;
     public event Action? ExitConfirmationRequested;
     public event Action? ShutdownConfirmationRequested;
     public event Action? MinimizeRequested;
@@ -154,7 +155,10 @@ public sealed class ConsoleShellViewModel : INotifyPropertyChanged,IDisposable
     public LibraryGameItem? DisplayedGame=>DisplayedItem?.Game;
     public string DisplayedTitle=>DisplayedGame?.Game.Name??(DisplayedItem?.IsAdd==true?"Añadir un juego":"Espacio disponible");
     public string DisplayedSubtitle=>DisplayedGame?.CategoriesText??"BIBLIOTECA PERSONAL";
-    public string DisplayedDescription=>DisplayedGame?.Game.Description??DisplayedGame?.Game.ShortDescription??(DisplayedItem?.IsAdd==true?"Abre el modo escritorio para añadir un juego real a tu biblioteca.":"Sin descripción disponible.");
+    public string DisplayedDescription=>DisplayedGame?.Game.Description??DisplayedGame?.Game.ShortDescription??(IsDisplayedAdd?"Elige un juego instalado en este equipo y añádelo a tu biblioteca.":"Sin descripción disponible.");
+    public bool IsDisplayedAdd=>DisplayedItem?.IsAdd==true;
+    public bool IsDisplayedGameCard=>!IsDisplayedAdd;
+    public string PlayActionText=>IsDisplayedAdd?"Añadir":"Jugar";
     public string DisplayedPlayTime=>DisplayedGame is null?"—":MainViewModel.FormatDuration(DisplayedGame.Game.TrackedPlayTime+DisplayedGame.Game.ImportedPlayTime);
     public string DisplayedLastPlayed=>DisplayedGame?.Game.LastPlayedUtc?.ToLocalTime().ToString("g")??"Todavía no jugado";
     public string DisplayedInstallation=>DisplayedGame?.InstallationState??"Sin instalación";
@@ -162,7 +166,7 @@ public sealed class ConsoleShellViewModel : INotifyPropertyChanged,IDisposable
     private ConsoleThemePalette Theme=>ConsoleThemeService.Get(Preferences.ConsoleTheme);
     public Brush DisplayedSyncStatusBrush=>Theme.Brush(DisplayedGame is not null&&DisplayedGame.HasSavePath&&source.IsGoogleDriveConnected?Theme.Success:Theme.Warning);
     public string DisplayedBriefStatus=>DisplayedGame?.HumanStatus??DisplayedSyncStatus;
-    public bool CanPlayDisplayed=>DisplayedGame is not null;
+    public bool CanPlayDisplayed=>DisplayedGame is not null||IsDisplayedAdd;
     public bool IsDisplayedGameHidden=>DisplayedGame is not null&&Preferences.HiddenGameIds.Contains(DisplayedGame.Game.Id);
     public string HideRestoreGameText=>IsDisplayedGameHidden?"Volver a mostrar":"Ocultar juego";
     public ImageSource BackgroundPath=>backgroundImage??ConsoleBackgroundImageService.Default;
@@ -334,7 +338,7 @@ public sealed class ConsoleShellViewModel : INotifyPropertyChanged,IDisposable
     {
         await InitializeForEntryAsync();_ = StartAmbientOnceAsync();if(source.IsLibraryLoading)await source.WaitForInitialLocalLibraryAsync();
         BuildCarousel();BuildActivities();SearchText="";
-        var remembered=CarouselItems.FirstOrDefault(value=>value.Game?.Game.Id==shell.SelectedGameId);
+        var remembered=CarouselItems.FirstOrDefault(value=>value.Game is not null&&value.Game.Game.Id==shell.SelectedGameId);
         SelectedItem=remembered??CarouselItems.FirstOrDefault(value=>value.Game is not null)??CarouselItems.FirstOrDefault();
         backgroundImage=await ConsoleBackgroundImageService.LoadAsync(Preferences.DynamicGameBackground?SelectedItem?.Game?.Game.BackgroundPath:null,Preferences.CustomBackgroundImagePath);DisplayedItem=SelectedItem;underlayView=shell.View is ConsoleView.QuickMenu or ConsoleView.Idle?ConsoleView.Library:shell.View;
         lastDynamicBackground=Preferences.DynamicGameBackground;lastCustomBackground=Preferences.CustomBackgroundImagePath;
@@ -409,6 +413,14 @@ public sealed class ConsoleShellViewModel : INotifyPropertyChanged,IDisposable
 
     public bool NavigateFocus(ConsoleAction action)
     {
+        var before=focus.FocusedElement;var moved=NavigateShellFocus(action);
+        // That card has no "more actions" button, so the focus must not move onto it.
+        if(IsDisplayedAdd&&focus.FocusedElement==FocusedConsoleElement.ActionMore){focus.Set(FocusedConsoleElement.ActionPlay);return before!=FocusedConsoleElement.ActionPlay;}
+        return moved;
+    }
+
+    private bool NavigateShellFocus(ConsoleAction action)
+    {
         if(!IsLibrary)return false;
         if(IsSideCarousel)
         {
@@ -440,6 +452,8 @@ public sealed class ConsoleShellViewModel : INotifyPropertyChanged,IDisposable
     public void ActivateFocused()
     {
         var activation=focus.Activate();feedback.Play(ConsoleFeedbackCue.Confirm);
+        // The "Añadir juego" card has a single action, wherever it is activated from.
+        if(IsDisplayedAdd&&activation is ConsoleActivation.Play or ConsoleActivation.OpenGameActions){AddGameRequested?.Invoke();return;}
         switch(activation)
         {
             case ConsoleActivation.OpenCloud:OpenTopStatus();break;
@@ -548,6 +562,7 @@ public sealed class ConsoleShellViewModel : INotifyPropertyChanged,IDisposable
 
     private void RequestPlay()
     {
+        if(IsDisplayedAdd){AddGameRequested?.Invoke();return;}
         if(DisplayedGame is null){Notification="Añade juegos desde el modo escritorio";shell.Notify(Notification);feedback.PlaySystem(ConsoleFeedbackCue.WarningError);return;}
         Notification="Comprobando partida";shell.Notify("Juego iniciado","Game",DisplayedGame.Game.Id);PlayRequested?.Invoke(DisplayedGame);
     }
@@ -556,7 +571,7 @@ public sealed class ConsoleShellViewModel : INotifyPropertyChanged,IDisposable
 
     public async Task RestoreAfterGameAsync(bool protectionPending=false)
     {
-        BuildCarousel();BuildActivities();SelectedItem=CarouselItems.FirstOrDefault(value=>value.Game?.Game.Id==shell.SelectedGameId)??CarouselItems.FirstOrDefault();
+        BuildCarousel();BuildActivities();SelectedItem=CarouselItems.FirstOrDefault(value=>value.Game is not null&&value.Game.Game.Id==shell.SelectedGameId)??CarouselItems.FirstOrDefault();
         DisplayedItem=SelectedItem;OpenWithoutSound(ConsoleView.Library);focus.Set(FocusedConsoleElement.GameCarousel);Notification=protectionPending?"Protegiendo la partida en segundo plano…":"Biblioteca disponible";await audio.SetPausedForGameAsync(false);OnChanged(nameof(CloudStatus));
     }
     internal void ReportLocalProtection(bool pending,bool verified=true){Notification=pending?"Protegiendo la partida en segundo plano…":verified?"Partida protegida localmente":"La protección de la partida necesita atención";OnChanged(nameof(CloudStatus));}
@@ -569,7 +584,9 @@ public sealed class ConsoleShellViewModel : INotifyPropertyChanged,IDisposable
     public async Task RefreshLibraryAsync(bool refreshSource=true)
     {
         var selectedId=DisplayedGame?.Game.Id;var previousIndex=Math.Max(0,CarouselItems.IndexOf(SelectedItem!));if(refreshSource)await source.RefreshAsync();BuildCarousel();BuildActivities();
-        RestoreCarouselSelection(selectedId,previousIndex);OnChanged(nameof(CloudStatus));
+        var onAddCard=IsDisplayedAdd;RestoreCarouselSelection(selectedId,previousIndex);
+        if(onAddCard&&CarouselItems.FirstOrDefault(item=>item.IsAdd) is{} addCard){SelectedItem=addCard;DisplayedItem=addCard;}
+        OnChanged(nameof(CloudStatus));
     }
 
     public async Task SetGameHiddenAsync(LibraryGameItem item)
@@ -594,6 +611,7 @@ public sealed class ConsoleShellViewModel : INotifyPropertyChanged,IDisposable
     {
         carousel.Clear();var values=SortLibrary(games,Preferences.LibrarySort).ToArray();
         foreach(var game in values)carousel.Add(new(game,false,false,Preferences.HiddenGameIds.Contains(game.Game.Id)));
+        if(Preferences.LibrarySort!="Favoritos")carousel.Add(new(null,true,false));
         CarouselItems.Clear();foreach(var item in carousel)CarouselItems.Add(item);OnChanged(nameof(IsFavoritesEmpty));OnChanged(nameof(IsLibraryEmpty));
     }
 
@@ -617,21 +635,22 @@ public sealed class ConsoleShellViewModel : INotifyPropertyChanged,IDisposable
     private ConsoleCarouselItem[] beforeFavoritesItems=[];
     private void SetLibrarySort(string order)
     {
-        var selectedId=SelectedItem?.Game?.Game.Id;
+        var selectedId=SelectedItem?.Game?.Game.Id;var onAddCard=SelectedItem?.IsAdd==true;
         if(order=="Favoritos"&&Preferences.LibrarySort!="Favoritos"){beforeFavoritesGame=selectedId;beforeFavoritesItems=CarouselItems.ToArray();}
         if(order!="Favoritos"&&Preferences.LibrarySort=="Favoritos")selectedId=beforeFavoritesGame??selectedId;
         var existing=CarouselItems.Concat(beforeFavoritesItems).Where(item=>item.Game is not null).DistinctBy(item=>item.Game!.Game.Id).ToDictionary(item=>item.Game!.Game.Id);
         Preferences.LibrarySort=order;
         var games=VisibleGames(source.LibraryGames,Preferences.HiddenGameIds,Preferences.ShowHiddenGames);
         var ordered=SortLibrary(games,order).Select(game=>existing.TryGetValue(game.Game.Id,out var old)&&ReferenceEquals(old.Game,game)?old:new ConsoleCarouselItem(game,false,false,Preferences.HiddenGameIds.Contains(game.Game.Id))).ToArray();
+        if(order!="Favoritos")ordered=[..ordered,CarouselItems.Concat(beforeFavoritesItems).FirstOrDefault(item=>item.IsAdd)??new ConsoleCarouselItem(null,true,false)];
         foreach(var item in CarouselItems.Except(ordered).ToArray())CarouselItems.Remove(item);
         for(var index=0;index<ordered.Length;index++){if(!CarouselItems.Contains(ordered[index]))CarouselItems.Insert(index,ordered[index]);else CarouselItems.Move(CarouselItems.IndexOf(ordered[index]),index);}
-        carousel.Clear();carousel.AddRange(CarouselItems);SelectedItem=CarouselItems.FirstOrDefault(item=>item.Game?.Game.Id==selectedId)??CarouselItems.FirstOrDefault();
+        carousel.Clear();carousel.AddRange(CarouselItems);SelectedItem=CarouselItems.FirstOrDefault(item=>onAddCard?item.IsAdd:item.Game is not null&&item.Game.Game.Id==selectedId)??CarouselItems.FirstOrDefault();
         if(order!="Favoritos")beforeFavoritesItems=[];OnChanged(nameof(IsFavoritesEmpty));OnChanged(nameof(IsLibraryEmpty));ShowOrderNotice(order);
     }
     internal bool CycleLibrarySort(ConsoleAction action)
     {
-        if(!IsLibrary||IsCloudPanelOpen||IsGameActionsOpen||(FocusedConsoleElement!=FocusedConsoleElement.GameCarousel&&CarouselItems.Count>0)||action is not (ConsoleAction.PreviousPage or ConsoleAction.NextPage))return false;
+        if(!IsLibrary||IsCloudPanelOpen||IsGameActionsOpen||(FocusedConsoleElement!=FocusedConsoleElement.GameCarousel&&CarouselItems.Any(item=>!item.IsAdd))||action is not (ConsoleAction.PreviousPage or ConsoleAction.NextPage))return false;
         string[] orders=["Nombre A–Z","Nombre Z–A","Jugados recientemente","Favoritos","Todos los juegos"];
         var index=Array.IndexOf(orders,Preferences.LibrarySort);
         SetLibrarySort(orders[(Math.Max(0,index)+(action==ConsoleAction.NextPage?1:orders.Length-1))%orders.Length]);SavePreferences();return true;
@@ -907,7 +926,7 @@ public sealed class ConsoleShellViewModel : INotifyPropertyChanged,IDisposable
     private void NotifyDetails()
     {
         CancelDelay(ref logoLoad);displayedLogo=null;
-        foreach(var name in new[]{nameof(DisplayedGame),nameof(DisplayedTitle),nameof(FavoriteActionText),nameof(IsDisplayedFavorite),nameof(DisplayedSubtitle),nameof(DisplayedDescription),nameof(DisplayedPlayTime),nameof(DisplayedLastPlayed),nameof(DisplayedInstallation),nameof(DisplayedSyncStatus),nameof(DisplayedSyncStatusBrush),nameof(DisplayedBriefStatus),nameof(CanPlayDisplayed),nameof(IsDisplayedGameHidden),nameof(HideRestoreGameText),nameof(DisplayedLogo),nameof(HasDisplayedLogo),nameof(ShowIdentityFallbackTitle),nameof(ShowSecondaryGameTitle)})OnChanged(name);
+        foreach(var name in new[]{nameof(DisplayedGame),nameof(IsDisplayedAdd),nameof(IsDisplayedGameCard),nameof(PlayActionText),nameof(CanPlayDisplayed),nameof(DisplayedTitle),nameof(FavoriteActionText),nameof(IsDisplayedFavorite),nameof(DisplayedSubtitle),nameof(DisplayedDescription),nameof(DisplayedPlayTime),nameof(DisplayedLastPlayed),nameof(DisplayedInstallation),nameof(DisplayedSyncStatus),nameof(DisplayedSyncStatusBrush),nameof(DisplayedBriefStatus),nameof(CanPlayDisplayed),nameof(IsDisplayedGameHidden),nameof(HideRestoreGameText),nameof(DisplayedLogo),nameof(HasDisplayedLogo),nameof(ShowIdentityFallbackTitle),nameof(ShowSecondaryGameTitle)})OnChanged(name);
         if(DisplayedGame is not { } game)return;
         var selected=DisplayedItem;var owner=ReplaceDelay(ref logoLoad);var token=owner.Token;
         _=Task.Run(async()=>{try{token.ThrowIfCancellationRequested();var logo=LoadSelectedLogo(game.Game,paths);token.ThrowIfCancellationRequested();await Application.Current.Dispatcher.InvokeAsync(()=>{if(token.IsCancellationRequested||!ReferenceEquals(DisplayedItem,selected))return;displayedLogo=logo;foreach(var name in new[]{nameof(DisplayedLogo),nameof(HasDisplayedLogo),nameof(ShowIdentityFallbackTitle),nameof(ShowSecondaryGameTitle)})OnChanged(name);if(Environment.GetEnvironmentVariable("GSH_VISUAL_DIAGNOSTICS")=="1")LogLogoDiagnostics(game.Game,paths,logo);});}catch(OperationCanceledException){}finally{CompleteDelay(ref logoLoad,owner);}});
@@ -953,7 +972,7 @@ public sealed class ConsoleShellViewModel : INotifyPropertyChanged,IDisposable
     {
         if(e.PropertyName==nameof(MainViewModel.IsLibraryLoading)&&!source.IsLibraryLoading)
         {
-            var selectedId=SelectedItem?.Game?.Game.Id;BuildCarousel();SelectedItem=CarouselItems.FirstOrDefault(value=>value.Game?.Game.Id==selectedId)??CarouselItems.FirstOrDefault(value=>value.Game is not null)??CarouselItems.FirstOrDefault();
+            var selectedId=SelectedItem?.Game?.Game.Id;var onAddCard=SelectedItem?.IsAdd==true;BuildCarousel();SelectedItem=CarouselItems.FirstOrDefault(value=>onAddCard?value.IsAdd:value.Game is not null&&value.Game.Game.Id==selectedId)??CarouselItems.FirstOrDefault(value=>value.Game is not null)??CarouselItems.FirstOrDefault();
             if(IsCopies)_=LoadSaveCloudItemsAsync();
         }
         if(e.PropertyName is nameof(MainViewModel.IsLibraryLoadingEmpty) or nameof(MainViewModel.IsLibraryEmpty) or nameof(MainViewModel.IsLibraryErrorEmpty) or nameof(MainViewModel.IsLibraryLoadFailed) or nameof(MainViewModel.LibraryLoadError))

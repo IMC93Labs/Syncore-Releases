@@ -1,4 +1,5 @@
 using SynCore.Core;
+using SynCore.Infrastructure;
 namespace SynCore.App.Services;
 // Presentation adapter only: every operation is forwarded to the existing library workflow.
 internal interface IConsoleAddGameLibrary
@@ -16,11 +17,13 @@ internal interface IConsoleAddGameLibrary
     Task RefreshAsync();
     Task<SaveProfileAssociationResult> AssociateSaveAsync(Guid id,string path,bool confirm);
     Task<JunctionResult> PrepareJunctionAsync(SaveProfile profile);
+    Task<RememberedGameSetup?> FindRememberedSetupAsync(Game game)=>Task.FromResult<RememberedGameSetup?>(null);
 }
 internal sealed class ConsoleAddGameLibrary(MainViewModel source):IConsoleAddGameLibrary
 {
     public IReadOnlyList<LibraryGameItem> LibraryGames=>source.LibraryGames.ToArray();
     public Task<GameCandidate> InspectManualAsync(string path)=>source.InspectManualAsync(path);
+    public Task<RememberedGameSetup?> FindRememberedSetupAsync(Game game)=>source.FindRememberedSetupAsync(game.Name,game.MetadataProviderId,game.MetadataExternalId);
     public (Game Game,GameInstallation Installation) CreateDraft(GameCandidate candidate)=>source.CreateDraft(candidate);
     public Task<Game?> FindGameByExternalIdentityAsync(string provider,string id)=>source.FindGameByExternalIdentityAsync(provider,id);
     public Task<Game?> GetMatchedGameAsync(Guid id)=>source.GetMatchedGameAsync(id);

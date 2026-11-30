@@ -46,10 +46,10 @@ public sealed class ConsoleGameManagementV1015Rc9Tests
     }
 
     [Fact]
-    public void EmptyCarouselAndNearestSelectionAreHandledWithoutSyntheticEntries()
+    public void EmptyCarouselAndNearestSelectionAreHandled()
     {
         var viewModel=AppFile("ConsoleShellViewModel.cs");var restore=Slice(viewModel,"private void RestoreCarouselSelection","private void ApplyHiddenVisibility");
-        Assert.Contains("CarouselItems.Count==0?null",restore);Assert.Contains("Math.Clamp(previousIndex,0,CarouselItems.Count-1)",restore);Assert.DoesNotContain("new ConsoleCarouselItem(null",viewModel);
+        Assert.Contains("CarouselItems.Count==0?null",restore);Assert.Contains("Math.Clamp(previousIndex,0,CarouselItems.Count-1)",restore);Assert.DoesNotContain("new ConsoleCarouselItem(null,false",viewModel);
     }
 
     private static LibraryGameItem Item(Guid id,string name)=>new(new Game{Id=id,Name=name},null);

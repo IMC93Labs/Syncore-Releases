@@ -75,7 +75,7 @@ public sealed class FinalAuditRenderTests
             consoleWindow=new Window{Content=view,Width=width,Height=height,WindowStyle=WindowStyle.None,ResizeMode=ResizeMode.NoResize,
                 ShowActivated=false,ShowInTaskbar=false,Left=-10000,Top=-10000,Background=Brushes.Black};
             consoleWindow.Show();await Ready(consoleWindow);view.ApplyFocus(console);await Ready(consoleWindow);
-            Assert.Equal(8,console.CarouselItems.Count);
+            Assert.Equal(8,console.CarouselItems.Count(item=>!item.IsAdd));Assert.True(console.CarouselItems.Last().IsAdd);
             foreach(var name in new[]{"TopBar","GameDetailsPanel"})
                 CheckWithin((FrameworkElement)view.FindName(name),view,"Console "+name,geometry,failures);
             frames.Add(("CONSOLE / STANDALONE VIEW",Capture(consoleWindow)));

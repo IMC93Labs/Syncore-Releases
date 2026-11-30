@@ -28,17 +28,17 @@ internal sealed partial class ConsoleAddGameView
     {
         mediaImages.Clear();mediaLabels.Clear();var strip=new Grid{Margin=new(0,10,0,10)};
         foreach(var width in new[]{1.1,1.8,1.1,.8})strip.ColumnDefinitions.Add(new(){Width=new(width,GridUnitType.Star)});
-        buttons.Children.Add(strip);
+        buttons.Children.Add(strip);var row=new List<Button>();rows.Add(row);
         foreach(var type in MediaTypes)
         {
-            var b=Action(MediaName(type)+" · cambiar imagen",()=>OpenGallery(type),inline:true);b.Height=double.NaN;b.Margin=new(5);b.Padding=new(10);b.HorizontalContentAlignment=HorizontalAlignment.Stretch;
+            var b=CreateButton(MediaName(type)+" · cambiar imagen",()=>OpenGallery(type));row.Add(b);b.Height=double.NaN;b.Margin=new(5);b.Padding=new(10);b.HorizontalContentAlignment=HorizontalAlignment.Stretch;
             var image=new Image{Height=MediaCardHeight,Stretch=Stretch.Uniform};mediaImages[type]=image;
             var content=new StackPanel();content.Children.Add(image);var label=new TextBlock{Text=MediaName(type)+" · Cargando…",FontSize=17,HorizontalAlignment=HorizontalAlignment.Center};mediaLabels[type]=label;content.Children.Add(label);
             b.Content=content;Grid.SetColumn(b,Array.IndexOf(MediaTypes,type));strip.Children.Add(b);
             _=LoadMediaCardAsync(type,image,MediaPath(type));
         }
     }
-    private double MediaCardHeight=>250;
+    private double MediaCardHeight=>advancedOptions?200:250;
     private void ResizeMediaCards(){foreach(var image in mediaImages.Values)image.Height=MediaCardHeight;}
     private void RefreshMediaCards()
     {

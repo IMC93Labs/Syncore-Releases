@@ -17,9 +17,10 @@ internal sealed partial class ConsoleAddGameView:Grid,IDisposable
     private readonly Grid review=new();private readonly TextBlock heading=new(){Foreground=Brushes.White,FontSize=32,FontWeight=FontWeights.Bold};
     private readonly TextBlock message=new(){Foreground=Brushes.LightGray,FontSize=19,MaxHeight=145,TextWrapping=TextWrapping.Wrap};
     private readonly ConsoleCommandBar controlHint=new();
-    private readonly StackPanel buttons=new();private readonly System.Windows.Controls.Primitives.UniformGrid actionRows=new(){Columns=2};private readonly Image artwork=new(){Width=230,Height=330,Stretch=Stretch.Uniform};
+    private readonly StackPanel buttons=new();private readonly List<List<Button>> rows=[];private readonly Image artwork=new(){Width=230,Height=330,Stretch=Stretch.Uniform};
     private readonly ListBox candidates=new(){FontSize=20,DisplayMemberPath="SuggestedName",Height=62};
     private readonly List<Button> actions=[];private int focus,wizardPage;private bool candidateNavigation,busy,saving,searchingMetadata,final,choosingMetadata,closed;private string? savePath;private GameCandidate? analysis,chosen;
+    private bool advancedOptions,userPickedCandidate;private RememberedGameSetup? remembered;private string? rememberedFor;
     private Game? game;private GameInstallation? installation;private AddGameDraftMultimediaSession? draftMedia;private CancellationTokenSource cancellation=new();
     private Action<string>? folderSelected;
     internal event Action? Closed;internal event Action<Guid>? Added;
@@ -52,7 +53,7 @@ internal sealed partial class ConsoleAddGameView:Grid,IDisposable
             previewCancellation?.Cancel();previewRequested=null;await previewTask;
             analysis=await Task.Run(()=>source.InspectManualAsync(path));if(closed||token.IsCancellationRequested)return;
             if(analysis.IsIgnored||analysis.Warnings.Any(x=>x.Contains("Windows",StringComparison.OrdinalIgnoreCase)))throw new InvalidOperationException(string.Join("\n",analysis.Warnings));
-            draftMedia?.Cleanup();draftMedia=null;chosen=null;savePath=null;
+            draftMedia?.Cleanup();draftMedia=null;chosen=null;savePath=null;advancedOptions=false;remembered=null;rememberedFor=null;
             var draft=source.CreateDraft(analysis);game=draft.Game;installation=draft.Installation;
             if(assets is not null&&selector is not null&&multimedia is not null)draftMedia=new(game,multimedia,selector,assets,paths);
             busy=false;await SearchMetadataAsync(analysis.SuggestedName);
@@ -60,72 +61,118 @@ internal sealed partial class ConsoleAddGameView:Grid,IDisposable
         catch(Exception e)when(e is not OutOfMemoryException){if(!closed){message.Text="No se pudo seleccionar el archivo: "+e.Message;ShowError();}}
         finally{busy=false;}
     }
-    private void ResetButtons(){actions.Clear();actionRows.Children.Clear();buttons.Children.Clear();focus=0;actionRows.Columns=wizardPage==0?4:2;RefreshCommandHints();}
+    private void ResetButtons(){actions.Clear();rows.Clear();buttons.Children.Clear();focus=0;RefreshCommandHints();}
     private void RefreshCommandHints()
     {
         var commands=new List<(ConsoleAction,string)>{(ConsoleAction.Accept,"Elegir / continuar"),(ConsoleAction.Back,"Volver"),(ConsoleAction.None,"Mover")};
         if(wizardPage==0){commands.Add((ConsoleAction.PreviousPage,"Coincidencias"));commands.Add((ConsoleAction.Copies,"Buscar juego"));}controlHint.SetContextHints(commands.ToArray());
     }
-    private Button Action(string text,Action action,bool inline=false)
+    private Button CreateButton(string text,Action action)
     {
         var b=new Button{Content=new TextBlock{Text=text,TextWrapping=TextWrapping.Wrap,MaxHeight=46},ToolTip=text,HorizontalContentAlignment=HorizontalAlignment.Left,FontSize=22,Padding=new(14,6,14,6),Margin=new(4),Height=60,Foreground=Brushes.White,Background=new SolidColorBrush(Color.FromRgb(18,34,41)),BorderBrush=new SolidColorBrush(Color.FromRgb(40,65,70)),BorderThickness=new(2)};
-        b.GotKeyboardFocus+=(_,_)=>{focus=actions.IndexOf(b);candidateNavigation=false;b.BorderBrush=new SolidColorBrush(Color.FromRgb(187,250,24));b.Background=new SolidColorBrush(Color.FromRgb(40,65,42));};b.LostKeyboardFocus+=(_,_)=>{b.BorderBrush=new SolidColorBrush(Color.FromRgb(40,65,70));b.Background=new SolidColorBrush(Color.FromRgb(18,34,41));};b.Click+=(_,_)=>{if(!busy)action();};actions.Add(b);if(!inline){if(!buttons.Children.Contains(actionRows))buttons.Children.Add(actionRows);actionRows.Children.Add(b);}return b;
+        b.GotKeyboardFocus+=(_,_)=>{focus=actions.IndexOf(b);candidateNavigation=false;b.BorderBrush=new SolidColorBrush(Color.FromRgb(187,250,24));b.Background=new SolidColorBrush(Color.FromRgb(40,65,42));};b.LostKeyboardFocus+=(_,_)=>{b.BorderBrush=new SolidColorBrush(Color.FromRgb(40,65,70));b.Background=new SolidColorBrush(Color.FromRgb(18,34,41));};b.Click+=(_,_)=>{if(!busy)action();};actions.Add(b);return b;
     }
+    /// <summary>One row of the screen. A single action takes the whole width.</summary>
+    private void Row(params (string Text,Action Action)[] values)
+    {
+        var panel=new System.Windows.Controls.Primitives.UniformGrid{Rows=1,Columns=values.Length};var row=new List<Button>();
+        foreach(var (text,action) in values){var button=CreateButton(text,action);row.Add(button);panel.Children.Add(button);}
+        rows.Add(row);buttons.Children.Add(panel);
+    }
+    private void Action(string text,Action action)=>Row((text,action));
     private void FocusAction(){candidateNavigation=false;if(actions.Count>0){focus=Math.Clamp(focus,0,actions.Count-1);var target=actions[focus];target.Focus();
         Dispatcher.BeginInvoke(()=>{if(!closed&&!candidateNavigation&&actions.ElementAtOrDefault(focus)==target&&gallery.Visibility!=Visibility.Visible&&!browser.IsOpen)target.Focus();},System.Windows.Threading.DispatcherPriority.Loaded);}}
     private void ShowError(){busy=false;ResetButtons();Action("Elegir otro archivo",()=>_=OpenBrowserAsync(false));Action("Cancelar",Close);FocusAction();}
     private async Task OpenBrowserAsync(bool folder){if(!folder){searchingMetadata=false;choosingMetadata=false;cancellation.Cancel();previewCancellation?.Cancel();previewRequested=null;}review.Visibility=Visibility.Collapsed;await browser.OpenAsync(folder);}
     private void ShowReview()
     {
-        if(game is null||installation is null)return;searchingMetadata=false;cancellation.Cancel();wizardPage=1;final=false;choosingMetadata=false;review.Visibility=Visibility.Visible;ResetButtons();heading.Text="PASO 2 DE 4 · FICHA Y MULTIMEDIA";
-        message.Text=game.Name+" · Selecciona una imagen para cambiarla. No se guarda nada hasta la confirmación final.";
+        if(game is null||installation is null)return;searchingMetadata=false;cancellation.Cancel();wizardPage=1;final=false;choosingMetadata=false;review.Visibility=Visibility.Visible;ResetButtons();heading.Text="PASO 2 DE 4 · REVISAR";
+        message.Text=game.Name+" · Pulsa «Continuar». Las imágenes se pueden cambiar; no se guarda nada hasta la confirmación final.";
         artwork.Source=null;
         AddMediaCards();var next=actions.Count;
-        Action("Siguiente · Carpeta de partidas",ShowSavePage);
+        Action("Continuar",ShowSavePage);
         Action("Nombre: "+game.Name,()=>KeyboardRequested?.Invoke("Nombre del juego",game.Name,text=>{if(!string.IsNullOrWhiteSpace(text)){game.Name=text.Trim();game.SortName=game.Name;game.UserEditedMetadataFields.Add(nameof(Game.Name));}ShowReview();},FocusAction));
-        Action("Argumentos: "+(installation.Arguments??"Sin argumentos"),()=>KeyboardRequested?.Invoke("Argumentos de lanzamiento",installation.Arguments??"",text=>{installation.Arguments=text;ShowReview();},FocusAction));
-        Action("Carpeta de trabajo: "+(installation.WorkingDirectory??"Automática"),()=>{folderSelected=path=>installation.WorkingDirectory=path;_=OpenBrowserAsync(true);});
-        if(assets is not null&&selector is not null&&multimedia is not null)Action("Más información y opciones",()=>EditRequested?.Invoke(new LibraryGameItem(game,installation),(g,i)=>{game=g;installation=i;if(assets is not null&&selector is not null&&multimedia is not null)draftMedia=new(game,multimedia,selector,assets,paths);return Task.CompletedTask;}));
-        Action("Volver · Identificación",()=>_=SearchMetadataAsync(game.Name));Action("Cancelar",Close);focus=next;FocusAction();
+        var toggle=actions.Count;
+        Action(advancedOptions?"Ocultar opciones avanzadas":"Opciones avanzadas",()=>{advancedOptions=!advancedOptions;ShowReview();focus=toggle;FocusAction();});
+        if(advancedOptions)
+        {
+            var advanced=new List<(string,Action)>
+            {
+                ("Argumentos: "+(string.IsNullOrWhiteSpace(installation.Arguments)?"Ninguno":installation.Arguments),()=>KeyboardRequested?.Invoke("Argumentos de lanzamiento",installation.Arguments??"",text=>{installation.Arguments=text;ShowReview();},FocusAction)),
+                ("Carpeta de trabajo: "+(installation.WorkingDirectory??"Automática"),()=>{folderSelected=path=>installation.WorkingDirectory=path;_=OpenBrowserAsync(true);})
+            };
+            if(assets is not null&&selector is not null&&multimedia is not null)advanced.Add(("Más datos de la ficha",()=>EditRequested?.Invoke(new LibraryGameItem(game,installation),(g,i)=>{game=g;installation=i;if(assets is not null&&selector is not null&&multimedia is not null)draftMedia=new(game,multimedia,selector,assets,paths);return Task.CompletedTask;})));
+            Row(advanced.ToArray());
+        }
+        Row(("Volver",()=>_=SearchMetadataAsync(game.Name)),("Cancelar",Close));focus=next;FocusAction();
     }
     private void ShowSavePage()
     {
-        if(game is null)return;wizardPage=2;final=false;choosingMetadata=false;review.Visibility=Visibility.Visible;ResetButtons();heading.Text="PASO 3 DE 4 · PARTIDAS (OPCIONAL)";
-        message.Text="Si conoces dónde guarda el juego, selecciona esa carpeta. Si no, puedes añadirlo ahora y configurar la protección más adelante.";
-        Action("Elegir carpeta de partidas"+(savePath is null?"":" · "+savePath),()=>{folderSelected=path=>savePath=path;_=OpenBrowserAsync(true);});
-        if(savePath is not null)Action("Continuar con esta carpeta",ShowSummary);
+        if(game is null)return;wizardPage=2;final=false;choosingMetadata=false;review.Visibility=Visibility.Visible;RenderSavePage();focus=0;FocusAction();
+        _=SuggestRememberedSaveAsync();
+    }
+    private void RenderSavePage()
+    {
+        ResetButtons();heading.Text="PASO 3 DE 4 · PARTIDAS (OPCIONAL)";
+        // The remembered folder is only offered: it is used when the player chooses it.
+        var suggestion=savePath is null&&remembered?.SavePath is {} known&&rememberedFor==RememberedKey()?known:null;
+        message.Text=suggestion is not null
+            ?$"Ya configuraste «{remembered!.GameName}». "+(Directory.Exists(suggestion)?"La carpeta recordada existe en este equipo.":"La carpeta recordada todavía no existe en este equipo; compruébala antes de usarla.")
+            :"Si conoces dónde guarda el juego, selecciona esa carpeta. Si no, puedes añadirlo ahora y configurar la protección más adelante.";
+        if(savePath is not null)Action("Continuar con esta carpeta · "+savePath,ShowSummary);
+        if(suggestion is not null)Action("Usar la carpeta recordada · "+suggestion,()=>{savePath=suggestion;ShowSummary();});
+        Action(savePath is null?"Elegir carpeta de partidas":"Elegir otra carpeta",()=>{folderSelected=path=>savePath=path;_=OpenBrowserAsync(true);});
         Action("No conozco la ruta · Añadir sin asociar partidas",()=>{savePath=null;ShowSummary();});
-        Action("Volver · Ficha y multimedia",ShowReview);Action("Cancelar",Close);FocusAction();
+        Row(("Volver",ShowReview),("Cancelar",Close));
+    }
+    private string RememberedKey()=>string.Join("|",game?.Name,game?.MetadataProviderId,game?.MetadataExternalId);
+    private async Task SuggestRememberedSaveAsync()
+    {
+        if(game is null)return;var key=RememberedKey();if(rememberedFor==key)return;
+        RememberedGameSetup? found;
+        try{found=await source.FindRememberedSetupAsync(game);}
+        // The suggestion is optional; choosing the folder by hand keeps working.
+        catch(Exception e)when(e is not OutOfMemoryException){System.Diagnostics.Debug.WriteLine("Remembered setup unavailable: "+e.Message);return;}
+        if(closed||game is null||key!=RememberedKey())return;
+        remembered=found;rememberedFor=key;
+        if(wizardPage!=2||final||browser.IsOpen||savePath is not null||found?.SavePath is null)return;
+        // Redraws with the suggestion first; a player who already moved stays on the same action.
+        var untouched=focus==0;var current=actions.ElementAtOrDefault(focus)?.ToolTip as string;
+        RenderSavePage();focus=untouched?0:Math.Max(0,actions.FindIndex(button=>button.ToolTip as string==current));FocusAction();
     }
     internal void ReturnFromEditor(){ShowReview();}
     private async Task SearchMetadataAsync(string query)
     {
         if(analysis is null||game is null||busy)return;
-        cancellation.Cancel();cancellation.Dispose();cancellation=new();var token=cancellation.Token;searchingMetadata=true;
-        review.Visibility=Visibility.Visible;wizardPage=0;candidateNavigation=false;choosingMetadata=true;ResetButtons();heading.Text="PASO 1 DE 4 · IDENTIFICACIÓN E IMÁGENES";
-        var initial=assistant.BuildLocalCandidates(analysis).Where(x=>!x.IsNone).ToArray();SetCandidates(initial,null);AddMediaCards();buttons.Children.Add(candidateHeading);buttons.Children.Add(candidates);
-        Action("Siguiente",()=>{if(candidates.SelectedItem is GameCandidate value)_=ApplyMetadataAsync(value);});
-        Action("Usar identificación local",()=>_=ContinueLocalAsync());Action("Elegir otro ejecutable",()=>_=OpenBrowserAsync(false));Action("Cancelar",Close);
-        message.Text="Buscando por nombre… Puedes navegar o continuar con la identificación local.";
-        focus=0;FocusAction();if(initial.Length>0)BeginCandidatePreview();
+        cancellation.Cancel();cancellation.Dispose();cancellation=new();var token=cancellation.Token;searchingMetadata=true;userPickedCandidate=false;
+        review.Visibility=Visibility.Visible;wizardPage=0;final=false;choosingMetadata=true;candidateNavigation=true;ResetButtons();heading.Text="PASO 1 DE 4 · ¿QUÉ JUEGO ES?";
+        var initial=assistant.BuildLocalCandidates(analysis).Where(x=>!x.IsNone).ToArray();SetCandidates(initial,PreferredCandidate(initial));buttons.Children.Add(candidateHeading);buttons.Children.Add(candidates);
+        Row(("Elegir esta coincidencia",()=>{if(candidates.SelectedItem is GameCandidate value)_=ApplyMetadataAsync(value);}),("Buscar con otro nombre",SearchWithAnotherName),("Usar solo los datos del archivo",()=>_=ContinueLocalAsync()));
+        Row(("Elegir otro ejecutable",()=>_=OpenBrowserAsync(false)),("Cancelar",Close));
+        message.Text="Buscando por nombre… Puedes elegir sin esperar a que termine.";
+        focus=0;FocusCandidates();if(initial.Length>0)BeginCandidatePreview();
         void Publish(GameCandidateSearchResult result)
         {
             if(closed||token.IsCancellationRequested||!choosingMetadata||!searchingMetadata)return;
             var selected=candidates.SelectedItem as GameCandidate;
-            var values=result.Candidates.Where(x=>!x.IsNone).ToArray();SetCandidates(values,selected);
-            message.Text=$"{values.Length} coincidencias · Puedes navegar sin esperar al scraper";
+            var values=result.Candidates.Where(x=>!x.IsNone).ToArray();SetCandidates(values,userPickedCandidate?selected:PreferredCandidate(values));
+            message.Text=$"{values.Length} coincidencias · Puedes elegir sin esperar a que termine la búsqueda";
             if(!ReferenceEquals(selected,candidates.SelectedItem))BeginCandidatePreview();
         }
         try
         {
             var result=await assistant.SearchWithContextAsync(query,analysis,new Progress<GameCandidateSearchResult>(Publish),token);
             if(closed||token.IsCancellationRequested)return;
-            Publish(result);message.Text="Elige una coincidencia. Se conservarán los datos locales si no hay una edición correcta.";
+            Publish(result);message.Text="Pulsa A sobre tu juego. Si no aparece, busca con otro nombre.";
         }
         catch(OperationCanceledException){}
-        catch(Exception e)when(e is not OutOfMemoryException){if(!closed&&!token.IsCancellationRequested)message.Text="Búsqueda no disponible; puedes continuar localmente: "+e.Message;}
+        catch(Exception e)when(e is not OutOfMemoryException){if(!closed&&!token.IsCancellationRequested)message.Text="Búsqueda no disponible; puedes continuar con los datos del archivo: "+e.Message;}
         finally{if(!token.IsCancellationRequested)searchingMetadata=false;}
     }
+    // A chosen match stays chosen; otherwise the first store result, which is what A will confirm.
+    private GameCandidate? PreferredCandidate(GameCandidate[] values)=>
+        values.FirstOrDefault(x=>chosen?.IsRemoteCandidate==true&&x.ProviderId==chosen.ProviderId&&x.ExternalId==chosen.ExternalId)??values.FirstOrDefault(x=>x.IsRemoteCandidate);
+    private void SearchWithAnotherName(){if(game is not null)KeyboardRequested?.Invoke("Buscar juego",game.Name,text=>_=SearchMetadataAsync(text),FocusAction);}
     private async Task ApplyMetadataAsync(GameCandidate value)
     {
         if(game is null||busy)return;
@@ -143,7 +190,7 @@ internal sealed partial class ConsoleAddGameView:Grid,IDisposable
     {
         if(game is null||installation is null)return;wizardPage=3;final=true;choosingMetadata=false;ResetButtons();heading.Text="PASO 4 DE 4 · CONFIRMAR JUEGO";
         message.Text=$"{game.Name}\n{installation.LaunchPath}\nArgumentos: {installation.Arguments??"—"}\nPartidas: {savePath??"Sin asociar"}\nSe reutilizan la biblioteca y las protecciones actuales. No se ejecutará el juego.";
-        Action("Confirmar y añadir a la biblioteca",()=>_=CommitAsync());Action("Volver · Carpeta de partidas",ShowSavePage);Action("Cancelar",Close);FocusAction();
+        Action("Confirmar y añadir a la biblioteca",()=>_=CommitAsync());Row(("Volver",ShowSavePage),("Cancelar",Close));FocusAction();
     }
     private async Task CommitAsync()
     {
@@ -218,14 +265,14 @@ internal sealed partial class ConsoleAddGameView:Grid,IDisposable
         if(gallery.IsVisible){HandleGallery(action);return;}
         if(busy){if(action==ConsoleAction.Back&&!saving)Close();return;}
         if(action==ConsoleAction.Back){if(wizardPage==3)ShowSavePage();else if(wizardPage==2)ShowReview();else if(wizardPage==1&&game is not null)_=SearchMetadataAsync(game.Name);else Close();return;}
-        if(action==ConsoleAction.Copies&&!final&&game is not null){KeyboardRequested?.Invoke("Buscar juego",game.Name,text=>_=SearchMetadataAsync(text),FocusAction);return;}
+        if(action==ConsoleAction.Copies&&!final&&game is not null){SearchWithAnotherName();return;}
         if(choosingMetadata&&action is ConsoleAction.PreviousPage or ConsoleAction.NextPage){MoveCandidate(action==ConsoleAction.PreviousPage?-3:3);return;}
         if(choosingMetadata&&candidateNavigation)
         {
             if(action is ConsoleAction.Left or ConsoleAction.Right){MoveCandidate(action==ConsoleAction.Left?-1:1);return;}
             if(action is ConsoleAction.PreviousPage or ConsoleAction.NextPage){MoveCandidate(action==ConsoleAction.PreviousPage?-3:3);return;}
-            if(action==ConsoleAction.Up){focus=lastMediaColumn;FocusAction();return;}
-            if(action==ConsoleAction.Down){focus=4;FocusAction();return;}
+            if(action==ConsoleAction.Up)return;
+            if(action==ConsoleAction.Down){focus=0;FocusAction();return;}
             if(action==ConsoleAction.Accept){if(candidates.SelectedItem is GameCandidate value)_=ApplyMetadataAsync(value);return;}
         }
         if(action is ConsoleAction.Up or ConsoleAction.Down or ConsoleAction.Left or ConsoleAction.Right)

@@ -39,7 +39,7 @@ public sealed class ConsolePolishV0411Tests
     [Fact] public void PrimaryLayoutFallbackAndInputContractsRemainConnected()
     {
         var details=AppFile("ConsoleGameDetails.xaml");var shell=AppFile("ConsoleShellView.xaml");var resolver=AppFile(Path.Combine("Services","LibraryImageResolver.cs"));
-        Assert.Contains("Text=\"Jugar\"",details);Assert.Contains("Content=\"•••\"",details);Assert.Contains("GameActionsOverlay",shell);
+        Assert.Contains("Text=\"{Binding PlayActionText}\"",details);Assert.Contains("Content=\"•••\"",details);Assert.Contains("GameActionsOverlay",shell);
         Assert.Contains("DefaultImage.Value",resolver);Assert.Contains("imagen prácticamente blanca",resolver);Assert.Contains("FileShare.ReadWrite|FileShare.Delete",resolver);
     }
 

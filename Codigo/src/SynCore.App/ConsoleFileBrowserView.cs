@@ -28,7 +28,7 @@ internal sealed class ConsoleFileBrowserView:Grid,IDisposable
     private readonly TextBlock legend=new(){Text="Explorar y seleccionar · solo lectura",FontSize=17,Foreground=Brushes.LightGray,TextWrapping=TextWrapping.Wrap};
     private readonly Dictionary<string,int> positions=new(StringComparer.OrdinalIgnoreCase);
     private readonly List<BrowserTile> loaded=[];
-    private List<BrowserTile> visible=[];private readonly System.Collections.ObjectModel.ObservableCollection<BrowserTile[]> progressiveRows=[];private int selected,columns=4,section;private string? current;private string query="";private bool foldersOnly,options;private int revision,detailsRevision,filterRevision;
+    private List<BrowserTile> visible=[];private readonly System.Collections.ObjectModel.ObservableCollection<BrowserTile[]> progressiveRows=[];private int selected,columns=4,section;private string? current;private string query="";private bool foldersOnly,options,showHelpers;private int revision,detailsRevision,filterRevision;
     private readonly SemaphoreSlim iconSlots=new(2,2);private readonly HashSet<BrowserTile> requestedIcons=[];private CancellationTokenSource iconCancellation=new();private BrowserTile? selectedTile;
     private CancellationTokenSource? cancellation;private readonly WrapPanel optionPanel=new(){Visibility=Visibility.Collapsed};
     private Button[] optionButtons=[];private int optionIndex;
@@ -64,7 +64,10 @@ internal sealed class ConsoleFileBrowserView:Grid,IDisposable
     private Button Button(string text,Action click){var b=new Button{Content=new TextBlock{Text=text,TextTrimming=TextTrimming.CharacterEllipsis},ToolTip=text,MaxWidth=250,FontSize=18,Padding=new(14,8,14,8),Margin=new(4),Foreground=Brushes.White,Background=new SolidColorBrush(Color.FromRgb(21,40,43)),BorderBrush=new SolidColorBrush(Color.FromRgb(100,145,90))};b.Click+=(_,_)=>click();return b;}
     private void BuildToolbar(){toolbar.Children.Clear();foreach(var (text,index) in new[]{("Ubicaciones",0),("Favoritas",1),("Recientes",2)})toolbar.Children.Add(Button(text,()=>ShowLocations(index)));toolbar.Children.Add(Button("Buscar [X]",Search));toolbar.Children.Add(Button("Opciones [Start]",ToggleOptions));if(foldersOnly)toolbar.Children.Add(Button("Elegir esta carpeta",()=>{if(current is not null)SelectedPath?.Invoke(current);}));
         if(browser.Preferences.LastLocation is{} last)toolbar.Children.Add(Button("Última carpeta",()=>_=NavigateAsync(last)));}
-    private void BuildOptions(){optionPanel.Children.Clear();optionButtons=[Button("Cuadrícula / lista",ToggleView),Button("Orden A–Z / Z–A",()=>{browser.Preferences.Descending=!browser.Preferences.Descending;_=browser.SaveAsync();_=FilterAsync();}),Button("Quitar búsqueda",()=>{query="";_=FilterAsync();}),Button("Cerrar opciones",()=>{options=false;optionPanel.Visibility=Visibility.Collapsed;list.Focus();})];foreach(var b in optionButtons)optionPanel.Children.Add(b);}
+    private void BuildOptions(){optionPanel.Children.Clear();Button helpers;optionButtons=[Button("Cuadrícula / lista",ToggleView),Button("Orden A–Z / Z–A",()=>{browser.Preferences.Descending=!browser.Preferences.Descending;_=browser.SaveAsync();_=FilterAsync();}),Button("Quitar búsqueda",()=>{query="";_=FilterAsync();}),(helpers=Button(HelpersLabel,ToggleHelpers)),Button("Cerrar opciones",()=>{options=false;optionPanel.Visibility=Visibility.Collapsed;list.Focus();})];helpers.Tag="helpers";foreach(var b in optionButtons)optionPanel.Children.Add(b);}
+    private string HelpersLabel=>showHelpers?"Ocultar instaladores y herramientas":"Mostrar todos los archivos";
+    private bool Hidden(BrowserTile tile)=>!showHelpers&&!tile.Entry.Directory&&ConsoleFileBrowser.IsHelperProgram(tile.Entry.Path);
+    private void ToggleHelpers(){showHelpers=!showHelpers;if(optionButtons.FirstOrDefault(button=>button.Tag is "helpers") is{} toggle){((TextBlock)toggle.Content).Text=HelpersLabel;toggle.ToolTip=HelpersLabel;}_=FilterAsync();}
     private void ToggleOptions(){options=!options;optionPanel.Visibility=options?Visibility.Visible:Visibility.Collapsed;optionIndex=0;if(options)optionButtons[0].Focus();else list.Focus();}
     private void ToggleView(){browser.Preferences.Grid=!browser.Preferences.Grid;columns=browser.Preferences.Grid?Math.Clamp((int)((ActualWidth-360)/210),1,7):1;_=browser.SaveAsync();Rebuild();}
     internal async Task OpenAsync(bool selectFolder=false)
@@ -89,7 +92,7 @@ internal sealed class ConsoleFileBrowserView:Grid,IDisposable
         {
             await foreach(var batch in ConsoleFileBrowser.EnumerateAsync(path,foldersOnly,token))
             {
-                if(version!=revision)return;var tiles=batch.Select(x=>new BrowserTile(x)).ToArray();loaded.AddRange(tiles);status.Text=$"{loaded.Count:N0} elementos · Leyendo…";
+                if(version!=revision)return;var tiles=batch.Select(x=>new BrowserTile(x)).ToArray();loaded.AddRange(tiles);tiles=tiles.Where(tile=>!Hidden(tile)).ToArray();status.Text=$"{loaded.Count:N0} elementos · Leyendo…";
                 // Append virtual rows; no filesystem work on the dispatcher.
                 AppendVisible(tiles);QueueVisibleIcons();await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
             }
@@ -101,9 +104,9 @@ internal sealed class ConsoleFileBrowserView:Grid,IDisposable
     }
     private async Task FilterAsync()
     {
-        var version=revision;var filtering=++filterRevision;var text=query;var source=loaded.ToArray();var descending=browser.Preferences.Descending;
+        var version=revision;var filtering=++filterRevision;var text=query;var source=loaded.Where(tile=>!Hidden(tile)).ToArray();var hiddenCount=loaded.Count-source.Length;var descending=browser.Preferences.Descending;
         var matches=await Task.Run(()=>{var q=source.Where(x=>string.IsNullOrEmpty(text)||x.Name.Contains(text,StringComparison.CurrentCultureIgnoreCase));return descending?q.OrderByDescending(x=>x.Entry.Directory).ThenByDescending(x=>x.Name,StringComparer.CurrentCultureIgnoreCase).ToArray():q.OrderByDescending(x=>x.Entry.Directory).ThenBy(x=>x.Name,StringComparer.CurrentCultureIgnoreCase).ToArray();});
-        if(version!=revision||filtering!=filterRevision||text!=query)return;ApplyVisible(matches);status.Text=matches.Length==0?"Sin resultados · B para volver":$"{matches.Length:N0} elementos"+(string.IsNullOrEmpty(query)?"":" · Buscar: "+query);
+        if(version!=revision||filtering!=filterRevision||text!=query)return;ApplyVisible(matches);status.Text=(matches.Length==0?"Sin resultados · B para volver":$"{matches.Length:N0} elementos"+(string.IsNullOrEmpty(query)?"":" · Buscar: "+query))+(hiddenCount==0?"":$" · {hiddenCount:N0} instaladores o herramientas ocultos (Opciones para verlos)");
     }
     private void ApplyVisible(BrowserTile[] values){visible=values.ToList();selected=Math.Clamp(selected,0,Math.Max(0,values.Length-1));Rebuild();}
     private int PageRows=>Math.Max(1,(int)(Math.Max(136,list.ActualHeight)/136));

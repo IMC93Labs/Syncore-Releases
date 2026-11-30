@@ -9,11 +9,11 @@ public sealed class ConsoleUxV044Tests
     private static readonly string Codigo=FindCodigo();
     private static string AppFile(string name)=>File.ReadAllText(Path.Combine(Codigo,"src","SynCore.App",name));
 
-    [Fact] public void ConsoleCarouselContainsOnlyRealLibraryGames()
+    [Fact] public void ConsoleCarouselHoldsLibraryGamesAndASingleAddCard()
     {
         var viewModel=AppFile("ConsoleShellViewModel.cs");
         Assert.Contains("foreach(var game in values)carousel.Add(new(game,false,false,Preferences.HiddenGameIds.Contains(game.Game.Id)))",viewModel);
-        Assert.DoesNotContain("carousel.Add(new(null,true,false))",viewModel);
+        Assert.Contains("if(Preferences.LibrarySort!=\"Favoritos\")carousel.Add(new(null,true,false));",viewModel);
         Assert.DoesNotContain("Espacio disponible",AppFile("ConsoleShellView.xaml"));
     }
 

@@ -28,11 +28,28 @@ public sealed class ConsoleInstalledLibraryAndSaveFolderTests
         shell.Preferences.AmbientMusic=false;shell.Preferences.InterfaceSounds=false;shell.Preferences.InterfaceVibration=false;shell.Preferences.ShowStartupAnimation=false;
         var source=new MainViewModel(true);typeof(MainViewModel).GetProperty(nameof(MainViewModel.IsLibraryLoading))!.SetValue(source,false);source.LibraryGames.Clear();source.LibraryGames.Add(Item("Sin instalar",false));
         using var model=new ConsoleShellViewModel(source,shell,new ConsoleNavigationService(),new SimulatedGamepadInputProvider(),new AppPaths(true,explicitDataRoot:Path.Combine(Path.GetTempPath(),"SynCoreLibraryFilterTests",Guid.NewGuid().ToString("N"))));
-        await model.EnterAsync();model.Open(ConsoleView.Library);model.SetFocus(FocusedConsoleElement.TopSettings);Assert.Empty(model.CarouselItems);
+        await model.EnterAsync();model.Open(ConsoleView.Library);model.SetFocus(FocusedConsoleElement.TopSettings);Assert.True(Assert.Single(model.CarouselItems).IsAdd);
         Assert.True(model.CycleLibrarySort(ConsoleAction.NextPage));Assert.True(model.CycleLibrarySort(ConsoleAction.NextPage));
-        Assert.Equal("Todos los juegos",shell.Preferences.LibrarySort);Assert.Equal("Sin instalar",Assert.Single(model.CarouselItems).Name);
+        Assert.Equal("Todos los juegos",shell.Preferences.LibrarySort);Assert.Equal("Sin instalar",Assert.Single(model.CarouselItems,item=>!item.IsAdd).Name);
         await shell.SavePreferencesAsync();var restarted=new ConsoleShellService(settings,new ConsolePreferencesService(settings));await restarted.InitializeAsync();Assert.Equal("Todos los juegos",restarted.Preferences.LibrarySort);
     });
+    [Fact] public void TheCarouselEndsWithAnAddCardThatStartsAddingAGame()=>WpfTestHost.Run(async()=>
+    {
+        var settings=new Settings();var shell=new ConsoleShellService(settings,new ConsolePreferencesService(settings));await shell.InitializeAsync();
+        shell.Preferences.AmbientMusic=false;shell.Preferences.InterfaceSounds=false;shell.Preferences.InterfaceVibration=false;shell.Preferences.ShowStartupAnimation=false;
+        var source=new MainViewModel(true);typeof(MainViewModel).GetProperty(nameof(MainViewModel.IsLibraryLoading))!.SetValue(source,false);source.LibraryGames.Clear();source.LibraryGames.Add(Item("Instalado",true));
+        using var model=new ConsoleShellViewModel(source,shell,new ConsoleNavigationService(),new SimulatedGamepadInputProvider(),new AppPaths(true,explicitDataRoot:Path.Combine(Path.GetTempPath(),"console-add-card-"+Guid.NewGuid().ToString("N"))));var requests=0;model.AddGameRequested+=()=>requests++;var played=0;model.PlayRequested+=_=>played++;
+        await model.EnterAsync();model.Open(ConsoleView.Library);model.SetFocus(FocusedConsoleElement.GameCarousel);
+        // A game is selected on entry, never the add card.
+        Assert.Equal("Instalado",model.SelectedItem!.Name);Assert.True(model.CarouselItems.Last().IsAdd);Assert.Equal(2,model.CarouselItems.Count);Assert.Equal("Jugar",model.PlayActionText);
+        model.SelectedItem=model.CarouselItems.Last();await Task.Delay(300);
+        Assert.Equal("Añadir",model.PlayActionText);Assert.True(model.CanPlayDisplayed);Assert.False(model.IsDisplayedGameCard);
+        model.SetFocus(FocusedConsoleElement.ActionPlay);model.NavigateFocus(ConsoleAction.Right);Assert.NotEqual(FocusedConsoleElement.ActionMore,model.FocusedConsoleElement);
+        model.SetFocus(FocusedConsoleElement.ActionPlay);model.ActivateFocused();model.PlayCommand.Execute(null);
+        Assert.Equal(2,requests);Assert.Equal(0,played);
+        await model.RefreshLibraryAsync(false);Assert.True(model.SelectedItem!.IsAdd);
+    });
+
     [Fact] public void CurrentSaveFolderBelongsToThisGameAndThisDevice()
     {
         var game=Guid.NewGuid();var pc=Guid.NewGuid();var other=Guid.NewGuid();
