@@ -1,7 +1,7 @@
 {
   "SchemaVersion": 1,
   "AppId": "{8B37C3E4-0A92-4D3A-AE8D-8DA8DC0BB127}",
-  "Version": "2.3.3",
+  "Version": "2.3.4",
   "Channel": "stable",
   "MinimumUpdaterVersion": "1.1.0",
   "DotnetSdk": "10.0.403",
