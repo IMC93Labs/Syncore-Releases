@@ -28,7 +28,7 @@ internal sealed class ConsoleFileBrowserView:Grid,IDisposable
     private readonly TextBlock legend=new(){Text="Explorar y seleccionar · solo lectura",FontSize=17,Foreground=Brushes.LightGray,TextWrapping=TextWrapping.Wrap};
     private readonly Dictionary<string,int> positions=new(StringComparer.OrdinalIgnoreCase);
     private readonly List<BrowserTile> loaded=[];
-    private List<BrowserTile> visible=[];private readonly System.Collections.ObjectModel.ObservableCollection<BrowserTile[]> progressiveRows=[];private int selected,columns=4,section;private string? current;private string query="";private bool foldersOnly,options,showHelpers;private int revision,detailsRevision,filterRevision;
+    private readonly ConsolePageIndicator pageIndicator=new(){Margin=new(14,4,0,4)};private List<BrowserTile> visible=[];private readonly System.Collections.ObjectModel.ObservableCollection<BrowserTile[]> progressiveRows=[];private int selected,columns=4,section;private string? current;private string query="";private bool foldersOnly,options,showHelpers;private int revision,detailsRevision,filterRevision;
     private readonly SemaphoreSlim iconSlots=new(2,2);private readonly HashSet<BrowserTile> requestedIcons=[];private CancellationTokenSource iconCancellation=new();private BrowserTile? selectedTile;
     private CancellationTokenSource? cancellation;private readonly WrapPanel optionPanel=new(){Visibility=Visibility.Collapsed};
     private Button[] optionButtons=[];private int optionIndex;
@@ -43,14 +43,16 @@ internal sealed class ConsoleFileBrowserView:Grid,IDisposable
         browser=new(config);Background=new SolidColorBrush(Color.FromRgb(7,16,23));Margin=new(0);Visibility=Visibility.Collapsed;Focusable=true;
         RowDefinitions.Add(new(){Height=GridLength.Auto});RowDefinitions.Add(new(){Height=GridLength.Auto});RowDefinitions.Add(new(){Height=new(1,GridUnitType.Star)});RowDefinitions.Add(new(){Height=GridLength.Auto});
         var header=new StackPanel{Margin=new(36,25,36,12)};header.Children.Add(title);header.Children.Add(new Border{Child=breadcrumbs,MaxHeight=66});header.Children.Add(toolbar);header.Children.Add(optionPanel);header.Children.Add(status);Children.Add(header);
-        var body=new Grid{Margin=new(30,8,30,8)};body.ColumnDefinitions.Add(new(){Width=new(1,GridUnitType.Star)});body.ColumnDefinitions.Add(new(){Width=new(260)});
+        var body=new Grid{Margin=new(30,8,30,8)};body.ColumnDefinitions.Add(new(){Width=new(1,GridUnitType.Star)});body.ColumnDefinitions.Add(new(){Width=GridLength.Auto});body.ColumnDefinitions.Add(new(){Width=new(260)});
         VirtualizingPanel.SetIsVirtualizing(list,true);VirtualizingPanel.SetVirtualizationMode(list,VirtualizationMode.Recycling);ScrollViewer.SetCanContentScroll(list,true);ScrollViewer.SetHorizontalScrollBarVisibility(list,ScrollBarVisibility.Disabled);ScrollViewer.SetVerticalScrollBarVisibility(list,ScrollBarVisibility.Disabled);list.SetValue(KeyboardNavigation.TabNavigationProperty,KeyboardNavigationMode.None);list.FocusVisualStyle=null;
-        body.Children.Add(list);var panel=new Border{Padding=new(20),Margin=new(20,0,0,0),Background=new SolidColorBrush(Color.FromRgb(15,29,36)),CornerRadius=new(18),Child=info};SetColumn(panel,1);body.Children.Add(panel);SetRow(body,2);Children.Add(body);
+        body.Children.Add(list);var panel=new Border{Padding=new(20),Margin=new(20,0,0,0),Background=new SolidColorBrush(Color.FromRgb(15,29,36)),CornerRadius=new(18),Child=info};SetColumn(pageIndicator,1);body.Children.Add(pageIndicator);SetColumn(panel,2);body.Children.Add(panel);SetRow(body,2);Children.Add(body);
         var hintBar=new ConsoleCommandBar();hintBar.SetContextHints((ConsoleAction.Accept,"Abrir / elegir"),(ConsoleAction.Back,"Volver"),(ConsoleAction.None,"Mover"),(ConsoleAction.PreviousPage,"Ubicaciones"),(ConsoleAction.Home,"Página"),(ConsoleAction.Copies,"Buscar"),(ConsoleAction.Details,"Favorito"),(ConsoleAction.Menu,"Opciones"));var footerContent=new StackPanel();legend.HorizontalAlignment=HorizontalAlignment.Center;footerContent.Children.Add(legend);footerContent.Children.Add(hintBar);var footer=new Border{Margin=new(36,12,36,24),Child=footerContent};SetRow(footer,3);Children.Add(footer);
         SizeChanged+=(_,_)=>{var next=browser.Preferences.Grid?Math.Clamp((int)((ActualWidth-360)/210),1,7):1;if(columns!=next){columns=next;Rebuild();}};
         list.PreviewMouseLeftButtonDown+=(_,e)=>{if(FindTile(e.OriginalSource as DependencyObject) is{} tile){Select(visible.IndexOf(tile));if(e.ClickCount==2)_=AcceptAsync();}};
         PreviewKeyDown+=(_,e)=>{if(e.Key==Key.F2){ToggleView();e.Handled=true;}};
         list.SizeChanged+=(_,_)=>Select(selected);
+        // The wheel moves page by page, without wrapping.
+        list.PreviewMouseWheel+=(_,e)=>{if(visible.Count>0&&e.Delta!=0){Select(selected+(e.Delta<0?PageSize:-PageSize));e.Handled=true;}};
         BuildToolbar();BuildOptions();SetTemplate();
     }
     private static BrowserTile? FindTile(DependencyObject? node){while(node is not null){if(node is FrameworkElement{DataContext:BrowserTile tile})return tile;node=VisualTreeHelper.GetParent(node);}return null;}
@@ -115,10 +117,10 @@ internal sealed class ConsoleFileBrowserView:Grid,IDisposable
     private void Rebuild(){list.Tag=columns;Select(selected);Dispatcher.BeginInvoke(QueueVisibleIcons,System.Windows.Threading.DispatcherPriority.Background);}
     private void Select(int index)
     {
-        if(visible.Count==0){list.ItemsSource=Array.Empty<BrowserTile[]>();info.Text=current??"Elige una ubicación";return;}
+        if(visible.Count==0){pageIndicator.Show(0,0);list.ItemsSource=Array.Empty<BrowserTile[]>();info.Text=current??"Elige una ubicación";return;}
         if(selectedTile is not null)selectedTile.Selected=false;selected=Math.Clamp(index,0,visible.Count-1);var tile=visible[selected];selectedTile=tile;tile.Selected=true;
         var page=selected/PageSize;list.ItemsSource=visible.Skip(page*PageSize).Take(PageSize).Chunk(Math.Max(1,columns)).ToArray();list.SelectedIndex=(selected%PageSize)/Math.Max(1,columns);
-        legend.Text=$"Página {page+1}/{Math.Max(1,(visible.Count+PageSize-1)/PageSize)} · {visible.Count} elementos";
+        legend.Text=$"Página {page+1}/{Math.Max(1,(visible.Count+PageSize-1)/PageSize)} · {visible.Count} elementos";pageIndicator.Show(page,(visible.Count+PageSize-1)/PageSize);
         info.Text=tile.Name+"\n\n"+tile.Detail+(browser.Preferences.Favorites.Contains(tile.Entry.Path,StringComparer.OrdinalIgnoreCase)?"\n\n★ Favorita":"");
         _=LoadDetailsAsync(tile,++detailsRevision);QueueVisibleIcons();
 

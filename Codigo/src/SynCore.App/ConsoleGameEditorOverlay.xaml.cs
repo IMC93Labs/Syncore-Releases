@@ -29,7 +29,7 @@ public partial class ConsoleGameEditorOverlay:UserControl
     public void NotifyGamepadInput()=>ConsoleTabInputHint.Text="LB  RB · Cambiar pestaña";
     public void CompleteMotion(){ConsoleUiMotion.Complete(this,EditorPanel);ConsoleUiMotion.Complete(KeyboardOverlay,KeyboardPanel);ConsoleUiMotion.Complete(MediaOverlay,MediaPanel);ConsoleUiMotion.Complete(DiscardOverlay,DiscardPanel);}
 
-    public ConsoleGameEditorOverlay(){InitializeComponent();MediaCandidates.ItemsSource=Candidates;KeepWholeRows();}
+    public ConsoleGameEditorOverlay(){InitializeComponent();MediaCandidates.ItemsSource=Candidates;KeepWholeRows();AllowMouseTyping();}
 
     public void Open(LibraryGameItem item,Guid deviceId,ILibraryAssetService assets,IUnifiedVisualAssetSelector selector,IGameMultimediaRefreshService multimediaRefresh,Func<Game,GameInstallation,Task> save)
     {
@@ -41,10 +41,12 @@ public partial class ConsoleGameEditorOverlay:UserControl
         if(!IsOpen)return false;
         if(IsKeyboardOpen)
         {
-            if(e.Key==Key.Escape){CloseKeyboard(false);return true;}if(e.Key==Key.Enter&&!Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)){CloseKeyboard(true);return true;}
+            if(e.Key==Key.Escape){CloseKeyboard(false);return true;}
+            // Enter presses the highlighted key. It only accepts the text for someone who is typing it.
+            if(e.Key==Key.Enter&&!Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)){if(IsNativeTextInputFocused||typedOnPhysicalKeyboard){CloseKeyboard(true);return true;}return false;}
             if(IsNativeTextInputFocused)return false;
-            if(e.Key==Key.Back){DeleteKeyboardText();return true;}if(e.Key==Key.Space){InsertKeyboardText(" ");return true;}
-            if(e.Key is>=Key.A and<=Key.Z){var value=e.Key.ToString();InsertKeyboardText(Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)?value:value.ToLowerInvariant());return true;}if(e.Key is>=Key.D0 and<=Key.D9){InsertKeyboardText(((char)('0'+e.Key-Key.D0)).ToString());return true;}
+            if(e.Key==Key.Back){typedOnPhysicalKeyboard=true;DeleteKeyboardText();return true;}if(e.Key==Key.Space){typedOnPhysicalKeyboard=true;InsertKeyboardText(" ");return true;}
+            if(e.Key is>=Key.A and<=Key.Z){typedOnPhysicalKeyboard=true;var value=e.Key.ToString();InsertKeyboardText(Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)?value:value.ToLowerInvariant());return true;}if(e.Key is>=Key.D0 and<=Key.D9){typedOnPhysicalKeyboard=true;InsertKeyboardText(((char)('0'+e.Key-Key.D0)).ToString());return true;}
         }
         if(saveFolderBrowser?.IsOpen==true&&!IsKeyboardOpen)return false;
         if(!IsKeyboardOpen&&!IsMediaOpen&&!IsDiscardOpen)
@@ -99,13 +101,13 @@ public partial class ConsoleGameEditorOverlay:UserControl
     private Action? externalKeyboardClosed;
     public void OpenTextKeyboard(string title,string value,Action<string> commit,Action closed)
     { externalKeyboardClosed=closed;EditorPanel.Visibility=Visibility.Collapsed;Visibility=Visibility.Visible;IsHitTestVisible=true;Opacity=1;OpenKeyboard(title,value,commit); }
-    private void OpenKeyboard(string title,string value,Action<string> commit){keyboardOriginal=value;keyboardCommit=commit;KeyboardTitle.Text=title;KeyboardText.Text=value;KeyboardText.Select(value.Length,0);uppercase=true;symbols=false;BuildKeyboard();KeyboardKeys.SelectedIndex=0;ConsoleUiMotion.Show(KeyboardOverlay,KeyboardPanel,ReduceMotion);FocusKeyboard();}
+    private void OpenKeyboard(string title,string value,Action<string> commit){typedOnPhysicalKeyboard=false;keyboardOriginal=value;keyboardCommit=commit;KeyboardTitle.Text=title;KeyboardText.Text=value;KeyboardText.Select(value.Length,0);uppercase=true;symbols=false;BuildKeyboard();KeyboardKeys.SelectedIndex=0;ConsoleUiMotion.Show(KeyboardOverlay,KeyboardPanel,ReduceMotion);FocusKeyboard();}
     private void BuildKeyboard(){KeyboardKeys.ItemsSource=(symbols?"! ? . , : ; - _ @ # + = ( ) [ ] / \\ ' \" € % & *".Split(' ',StringSplitOptions.RemoveEmptyEntries):Enumerable.Range('A',26).Select(value=>uppercase?((char)value).ToString():char.ToLowerInvariant((char)value).ToString()).Concat(Enumerable.Range(0,10).Select(value=>value.ToString())).Concat(["ESPACIO","BORRAR","MAYÚS","SÍMBOLOS","ACEPTAR","CANCELAR"])).ToArray();}
     private void FocusKeyboard()=>Dispatcher.BeginInvoke(()=>{if(!IsKeyboardOpen)return;KeyboardKeys.Focus();var item=KeyboardKeys.ItemContainerGenerator.ContainerFromIndex(Math.Max(0,KeyboardKeys.SelectedIndex)) as ListBoxItem;item?.Focus();},System.Windows.Threading.DispatcherPriority.Input);
     private void KeyboardKeys_SelectionChanged(object sender,SelectionChangedEventArgs e){if(KeyboardKeys.SelectedItem is not null)Dispatcher.BeginInvoke(()=>KeyboardKeys.ScrollIntoView(KeyboardKeys.SelectedItem));}
     private void HandleKeyboard(ConsoleAction action)
     {
-        if(action==ConsoleAction.Back){CloseKeyboard(false);return;}if(action==ConsoleAction.Accept){PressKeyboardKey(KeyboardKeys.SelectedItem?.ToString());return;}var count=KeyboardKeys.Items.Count;if(count==0)return;var index=Math.Max(0,KeyboardKeys.SelectedIndex);if(action==ConsoleAction.Left)index--;else if(action==ConsoleAction.Right)index++;else if(action==ConsoleAction.Up)index-=10;else if(action==ConsoleAction.Down)index+=10;else return;KeyboardKeys.SelectedIndex=Math.Clamp(index,0,count-1);FocusKeyboard();
+        if(action==ConsoleAction.Back){CloseKeyboard(false);return;}if(action==ConsoleAction.Accept){PressKeyboardKey(KeyboardKeys.SelectedItem?.ToString());return;}var count=KeyboardKeys.Items.Count;if(count==0)return;var index=Math.Max(0,KeyboardKeys.SelectedIndex);if(action==ConsoleAction.Left)index--;else if(action==ConsoleAction.Right)index++;else if(action==ConsoleAction.Up)index-=10;else if(action==ConsoleAction.Down)index+=10;else return;typedOnPhysicalKeyboard=false;KeyboardKeys.SelectedIndex=Math.Clamp(index,0,count-1);FocusKeyboard();
     }
     private void PressKeyboardKey(string? key){switch(key){case null:return;case "ESPACIO":InsertKeyboardText(" ");break;case "BORRAR":DeleteKeyboardText();break;case "MAYÚS":uppercase=!uppercase;BuildKeyboard();KeyboardKeys.SelectedIndex=0;break;case "SÍMBOLOS":symbols=!symbols;BuildKeyboard();KeyboardKeys.SelectedIndex=0;break;case "ACEPTAR":CloseKeyboard(true);break;case "CANCELAR":CloseKeyboard(false);break;default:InsertKeyboardText(key);break;}}
     private void InsertKeyboardText(string value)=>ApplyTextEdit(ConsoleTextEditing.Insert(KeyboardText.Text,KeyboardText.SelectionStart,KeyboardText.SelectionLength,value));

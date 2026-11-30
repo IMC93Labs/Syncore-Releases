@@ -168,5 +168,39 @@ public sealed class ConsoleEditorNavigationTests:IDisposable
         },gate.Task));
     }
 
+    private static async Task PressPhysical(ConsoleGameEditorOverlay editor,Key key)
+    {
+        // The same route the window follows: the editor first, then the controller action for that key.
+        var args=new KeyEventArgs(Keyboard.PrimaryDevice,PresentationSource.FromVisual(editor)!,0,key){RoutedEvent=Keyboard.PreviewKeyDownEvent};
+        if(!editor.HandlePhysicalKey(args)&&!editor.IsNativeTextInputFocused)editor.HandleAction(new ConsoleInputService().FromKeyboard(key));
+        await Settle(editor);
+    }
+    private static async Task Click(ConsoleGameEditorOverlay editor,string key)
+    {
+        var item=(ListBoxItem)Named<ListBox>(editor,"KeyboardKeys").ItemContainerGenerator.ContainerFromItem(key);
+        foreach(var routed in new[]{UIElement.PreviewMouseDownEvent,UIElement.PreviewMouseUpEvent})item.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice,0,MouseButton.Left){RoutedEvent=routed});
+        await Settle(editor);
+    }
+
+    [Fact]
+    public void EnterPressesTheHighlightedKeyAndOnlyAcceptsTypedText()=>WpfTestHost.Run(()=>WithEditor(1707,960,async(editor,_)=>
+    {
+        string? accepted=null;editor.OpenTextKeyboard("Buscar juego","",value=>accepted=value,()=>{});await Settle(editor);
+        var text=Named<TextBox>(editor,"KeyboardText");
+        await PressPhysical(editor,Key.Enter);Assert.True(editor.IsKeyboardOpen);Assert.Equal("A",text.Text);
+        await PressPhysical(editor,Key.Right);await PressPhysical(editor,Key.Enter);Assert.Equal("AB",text.Text);Assert.Null(accepted);
+        // Someone typing on the real keyboard finishes with Enter.
+        await PressPhysical(editor,Key.C);await PressPhysical(editor,Key.Enter);Assert.False(editor.IsKeyboardOpen);Assert.Equal("ABc",accepted);
+    }));
+
+    [Fact]
+    public void TheOnScreenKeyboardAnswersToTheMouse()=>WpfTestHost.Run(()=>WithEditor(1707,960,async(editor,_)=>
+    {
+        string? accepted=null;editor.OpenTextKeyboard("Buscar juego","",value=>accepted=value,()=>{});await Settle(editor);
+        var text=Named<TextBox>(editor,"KeyboardText");
+        await Click(editor,"S");await Click(editor,"I");await Click(editor,"M");await Click(editor,"BORRAR");Assert.Equal("SI",text.Text);
+        await Click(editor,"ACEPTAR");Assert.False(editor.IsKeyboardOpen);Assert.Equal("SI",accepted);
+    }));
+
     public void Dispose(){try{if(Directory.Exists(root))Directory.Delete(root,true);}catch(IOException){}}
 }

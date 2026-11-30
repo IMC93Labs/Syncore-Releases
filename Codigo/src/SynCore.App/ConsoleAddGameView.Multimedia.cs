@@ -21,7 +21,7 @@ internal sealed partial class ConsoleAddGameView
     private readonly TextBlock galleryStatus=new(){FontSize=18,Foreground=Brushes.LightGray,TextWrapping=TextWrapping.Wrap,Margin=new(12)};
     private readonly ListBox galleryItems=new(){Background=Brushes.Transparent,BorderThickness=new(0),HorizontalContentAlignment=HorizontalAlignment.Stretch};
     private readonly System.Collections.ObjectModel.ObservableCollection<ConsoleVisualCandidateChoice> galleryChoices=[];
-    private VisualAssetLogicalType galleryType;private bool gallerySaving;private int galleryPage;private CancellationTokenSource? thumbnailCancellation;
+    private readonly ConsolePageIndicator galleryPageIndicator=new(){HorizontalAlignment=HorizontalAlignment.Right,Margin=new(0,12,0,12)};private VisualAssetLogicalType galleryType;private bool gallerySaving;private int galleryPage;private CancellationTokenSource? thumbnailCancellation;
     private static string MediaName(VisualAssetLogicalType type)=>type switch{VisualAssetLogicalType.Cover=>"Portada",VisualAssetLogicalType.FullscreenBackground=>"Fondo",VisualAssetLogicalType.Logo=>"Logo",_=>"Icono"};
     private string? MediaPath(VisualAssetLogicalType type)=>type switch{VisualAssetLogicalType.Cover=>game?.CoverPath,VisualAssetLogicalType.FullscreenBackground=>game?.FullscreenBackgroundPath??game?.BackgroundPath,VisualAssetLogicalType.Logo=>game?.LogoPath,_=>game?.IconPath};
     private void AddMediaCards()
@@ -84,7 +84,7 @@ internal sealed partial class ConsoleAddGameView
     private void InitializeMediaGallery()
     {
         gallery.RowDefinitions.Add(new(){Height=GridLength.Auto});gallery.RowDefinitions.Add(new(){Height=new(1,GridUnitType.Star)});gallery.RowDefinitions.Add(new(){Height=GridLength.Auto});
-        gallery.Children.Add(galleryTitle);Grid.SetRow(galleryItems,1);gallery.Children.Add(galleryItems);var footer=new StackPanel();footer.Children.Add(galleryStatus);footer.Children.Add(galleryHints);Grid.SetRow(footer,2);gallery.Children.Add(footer);galleryHints.SetContextHints((ConsoleAction.Accept,"Elegir"),(ConsoleAction.Back,"Volver"),(ConsoleAction.None,"Mover"),(ConsoleAction.PreviousPage,"Tipo"),(ConsoleAction.Home,"Página"),(ConsoleAction.Details,"Automático"));
+        gallery.Children.Add(galleryTitle);Grid.SetRow(galleryItems,1);galleryItems.Margin=new(0,0,20,0);gallery.Children.Add(galleryItems);Grid.SetRow(galleryPageIndicator,1);gallery.Children.Add(galleryPageIndicator);var footer=new StackPanel();footer.Children.Add(galleryStatus);footer.Children.Add(galleryHints);Grid.SetRow(footer,2);gallery.Children.Add(footer);galleryHints.SetContextHints((ConsoleAction.Accept,"Elegir"),(ConsoleAction.Back,"Volver"),(ConsoleAction.None,"Mover"),(ConsoleAction.PreviousPage,"Tipo"),(ConsoleAction.Home,"Página"),(ConsoleAction.Details,"Automático"));
         ScrollViewer.SetVerticalScrollBarVisibility(galleryItems,ScrollBarVisibility.Disabled);ScrollViewer.SetHorizontalScrollBarVisibility(galleryItems,ScrollBarVisibility.Disabled);
         galleryItems.ItemsPanel=(ItemsPanelTemplate)XamlReader.Parse("<ItemsPanelTemplate xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\"><UniformGrid Columns=\"4\" Rows=\"2\"/></ItemsPanelTemplate>");
         galleryItems.ItemTemplate=(DataTemplate)XamlReader.Parse("""
@@ -114,7 +114,7 @@ internal sealed partial class ConsoleAddGameView
     }
     private void ShowGalleryIndex(int index)
     {
-        galleryPage=index/8;var page=galleryChoices.Skip(galleryPage*8).Take(8).ToArray();galleryItems.ItemsSource=page;
+        galleryPage=index/8;galleryPageIndicator.Show(galleryPage,(galleryChoices.Count+7)/8);var page=galleryChoices.Skip(galleryPage*8).Take(8).ToArray();galleryItems.ItemsSource=page;
         galleryItems.SelectedItem=index<galleryChoices.Count?galleryChoices[index]:null;
         galleryTitle.Text=$"GALERÍA · {MediaName(galleryType).ToUpperInvariant()} · Página {galleryPage+1}/{Math.Max(1,(galleryChoices.Count+7)/8)}";
         thumbnailCancellation?.Cancel();thumbnailCancellation?.Dispose();thumbnailCancellation=CancellationTokenSource.CreateLinkedTokenSource(galleryCancellation!.Token);

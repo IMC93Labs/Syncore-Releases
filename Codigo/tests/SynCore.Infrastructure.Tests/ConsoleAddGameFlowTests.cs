@@ -268,6 +268,26 @@ public sealed class ConsoleAddGameFlowTests
         });
     }
 
+    [Theory][InlineData(3,false)][InlineData(80,true)]
+    public void TheBrowserShowsAScrollBarOnlyWhenThereIsMoreContent(int files,bool expected)
+    {
+        var root=FreshRoot("SynCore-Browser-Scroll");var games=Directory.CreateDirectory(Path.Combine(root,"juegos")).FullName;
+        for(var i=0;i<files;i++)File.WriteAllText(Path.Combine(games,$"Juego{i:000}.exe"),"never execute");
+        WpfTestHost.Run(async()=>
+        {
+            var (view,host)=await OpenOnGame(new FakeLibrary(false),root);using var owned=view;
+            var browser=Field<ConsoleFileBrowserView>(view,"browser");await browser.OpenAsync();await browser.NavigateAsync(games);
+            await Until(()=>browser.VisibleCount==files);host.UpdateLayout();
+            var bar=Field<ConsolePageIndicator>(browser,"pageIndicator");Assert.Equal(expected?Visibility.Visible:Visibility.Collapsed,bar.Visibility);
+            if(expected)
+            {
+                Assert.Equal(0,bar.Page);browser.HandleAction(ConsoleAction.End);Assert.Equal(1,bar.Page);
+                Assert.True(bar.ActualHeight>100,$"Barra: {bar.ActualHeight}");
+            }
+            host.Close();
+        });
+    }
+
     private sealed class FakeLibrary(bool duplicate):IConsoleAddGameLibrary
     {
         private readonly List<LibraryGameItem> games=[];private readonly Game existing=new(){Name="Existing"};public int Saves;
