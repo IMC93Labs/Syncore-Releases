@@ -29,11 +29,11 @@ public partial class ConsoleGameEditorOverlay:UserControl
     public void NotifyGamepadInput()=>ConsoleTabInputHint.Text="LB  RB · Cambiar pestaña";
     public void CompleteMotion(){ConsoleUiMotion.Complete(this,EditorPanel);ConsoleUiMotion.Complete(KeyboardOverlay,KeyboardPanel);ConsoleUiMotion.Complete(MediaOverlay,MediaPanel);ConsoleUiMotion.Complete(DiscardOverlay,DiscardPanel);}
 
-    public ConsoleGameEditorOverlay(){InitializeComponent();MediaCandidates.ItemsSource=Candidates;}
+    public ConsoleGameEditorOverlay(){InitializeComponent();MediaCandidates.ItemsSource=Candidates;KeepWholeRows();}
 
     public void Open(LibraryGameItem item,Guid deviceId,ILibraryAssetService assets,IUnifiedVisualAssetSelector selector,IGameMultimediaRefreshService multimediaRefresh,Func<Game,GameInstallation,Task> save)
     {
-        this.assets=assets;this.selector=selector;this.multimediaRefresh=multimediaRefresh;this.save=save;SaveFolderButton.Visibility=Visibility.Collapsed;changeSaveFolder=null;var game=GameEditorWorkflow.Clone(item.Game);var installation=item.Installation is null?new GameInstallation{GameId=game.Id,DeviceId=deviceId}:GameEditorWorkflow.Clone(item.Installation);model=new(game,installation);model.SetAlternatives(selector.GetRankings(game.Id));rankings.Clear();foreach(var value in selector.GetRankings(game.Id))rankings[value.Key]=value.Value;mediaChanges.Clear();initialState=State();EditorSubtitle.Text=game.Name;ValidationMessage.Text="";SearchStatus.Text="";RefreshValues();informationFocusIndex=0;multimediaFocusIndex=0;optionsFocusIndex=0;ShowEditorTab(0,false);ConsoleUiMotion.Show(this,EditorPanel,ReduceMotion);FocusRoot();
+        this.assets=assets;this.selector=selector;this.multimediaRefresh=multimediaRefresh;this.save=save;SaveFolderButton.Visibility=Visibility.Collapsed;changeSaveFolder=null;var game=GameEditorWorkflow.Clone(item.Game);var installation=item.Installation is null?new GameInstallation{GameId=game.Id,DeviceId=deviceId}:GameEditorWorkflow.Clone(item.Installation);model=new(game,installation);model.SetAlternatives(selector.GetRankings(game.Id));rankings.Clear();foreach(var value in selector.GetRankings(game.Id))rankings[value.Key]=value.Value;mediaChanges.Clear();initialState=State();EditorSubtitle.Text=game.Name;ValidationMessage.Text="";SearchStatus.Text="";RefreshValues();informationFocusIndex=0;multimediaFocusIndex=0;optionsFocusIndex=0;lastMediaColumn=0;SearchImagesButton.Content=SearchImagesLabel;ShowEditorTab(0,false);ConsoleUiMotion.Show(this,EditorPanel,ReduceMotion);FocusRoot();
     }
 
     public bool HandlePhysicalKey(KeyEventArgs e)
@@ -54,7 +54,7 @@ public partial class ConsoleGameEditorOverlay:UserControl
                 if(e.Key==Key.Down){FocusRoot();return true;}
                 var delta=e.Key switch{Key.Right or Key.Tab when !Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)=>1,Key.Left=>-1,Key.Tab when Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)=>-1,_=>0};if(delta!=0){NotifyKeyboardInput();ShowEditorTab((editorTab+delta+3)%3,false);ActiveTabButton().Focus();return true;}
             }
-            if(e.Key==Key.Up&&Keyboard.FocusedElement is Button first&&Array.IndexOf(RootButtons(),first)==0){ActiveTabButton().Focus();return true;}
+            if(e.Key==Key.Up&&Keyboard.FocusedElement is Button first&&FocusRows()[0].Contains(first)){ActiveTabButton().Focus();return true;}
             if(editorTab==1&&Keyboard.FocusedElement is Button media&&Array.IndexOf(MediaButtons(),media)>=0&&e.Key is Key.Left or Key.Right){var buttons=MediaButtons();var index=Array.IndexOf(buttons,media);CurrentFocusIndex=Array.IndexOf(RootButtons(),buttons[Math.Clamp(index+(e.Key==Key.Right?1:-1),0,buttons.Length-1)]);FocusRoot();return true;}
         }
         return false;
@@ -64,7 +64,7 @@ public partial class ConsoleGameEditorOverlay:UserControl
     {
         if(!IsOpen)return;if(IsDiscardOpen){HandleDiscard(action);return;}if(IsKeyboardOpen){HandleKeyboard(action);return;}if(saveFolderBrowser?.IsOpen==true){saveFolderBrowser.HandleAction(action);return;}if(IsMediaOpen){HandleMedia(action);return;}
         if(action==ConsoleAction.Back){RequestCancel();return;}if(action is ConsoleAction.NextPage or ConsoleAction.PreviousPage){ShowEditorTab((editorTab+(action==ConsoleAction.NextPage?1:2))%3);return;}if(action==ConsoleAction.Accept){var buttons=RootButtons();Activate(Keyboard.FocusedElement as Button??buttons[Math.Clamp(CurrentFocusIndex,0,buttons.Length-1)]);return;}
-        if(action is ConsoleAction.Up or ConsoleAction.Down or ConsoleAction.Left or ConsoleAction.Right){var buttons=RootButtons();CurrentFocusIndex=Math.Clamp(CurrentFocusIndex+(action is ConsoleAction.Down or ConsoleAction.Right?1:-1),0,buttons.Length-1);buttons[CurrentFocusIndex].Focus();buttons[CurrentFocusIndex].BringIntoView(new Rect(-8,-8,buttons[CurrentFocusIndex].ActualWidth+16,buttons[CurrentFocusIndex].ActualHeight+16));}
+        if(action is ConsoleAction.Up or ConsoleAction.Down or ConsoleAction.Left or ConsoleAction.Right)MoveRootFocus(action);
     }
 
     private int CurrentFocusIndex{get=>editorTab switch{1=>multimediaFocusIndex,2=>optionsFocusIndex,_=>informationFocusIndex};set{if(editorTab==1)multimediaFocusIndex=value;else if(editorTab==2)optionsFocusIndex=value;else informationFocusIndex=value;}}
@@ -73,8 +73,8 @@ public partial class ConsoleGameEditorOverlay:UserControl
     private Button ActiveTabButton()=>editorTab switch{1=>MultimediaTabButton,2=>OptionsTabButton,_=>InformationTabButton};
     private bool IsTabButton(IInputElement? element)=>ReferenceEquals(element,InformationTabButton)||ReferenceEquals(element,MultimediaTabButton)||ReferenceEquals(element,OptionsTabButton);
     private static void Activate(Button button)=>button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-    private void FocusRoot(){Dispatcher.BeginInvoke(()=>{var buttons=RootButtons();CurrentFocusIndex=Math.Clamp(CurrentFocusIndex,0,buttons.Length-1);buttons[CurrentFocusIndex].Focus();buttons[CurrentFocusIndex].BringIntoView(new Rect(-8,-8,buttons[CurrentFocusIndex].ActualWidth+16,buttons[CurrentFocusIndex].ActualHeight+16));},System.Windows.Threading.DispatcherPriority.Input);}
-    private void Editor_GotKeyboardFocus(object sender,KeyboardFocusChangedEventArgs e){if(e.NewFocus is ListBoxItem{DataContext:ConsoleVisualCandidateChoice candidate}){PreviewCandidate(candidate);return;}if(e.NewFocus is not Button button)return;var index=Array.IndexOf(RootButtons(),button);if(index>=0)CurrentFocusIndex=index;}
+    private void FocusRoot(){Dispatcher.BeginInvoke(()=>{var buttons=RootButtons();CurrentFocusIndex=Math.Clamp(CurrentFocusIndex,0,buttons.Length-1);buttons[CurrentFocusIndex].Focus();Reveal(buttons[CurrentFocusIndex]);},System.Windows.Threading.DispatcherPriority.Input);}
+    private void Editor_GotKeyboardFocus(object sender,KeyboardFocusChangedEventArgs e){if(e.NewFocus is ListBoxItem{DataContext:ConsoleVisualCandidateChoice candidate}){PreviewCandidate(candidate);return;}if(e.NewFocus is not Button button)return;var index=Array.IndexOf(RootButtons(),button);if(index>=0)CurrentFocusIndex=index;var column=Array.IndexOf(MediaButtons(),button);if(column>=0)lastMediaColumn=column;}
     private void EditorTab_Click(object sender,RoutedEventArgs e){ShowEditorTab(ReferenceEquals(sender,MultimediaTabButton)?1:ReferenceEquals(sender,OptionsTabButton)?2:0,false);if(sender is Button button)button.Focus();}
     private void ShowEditorTab(int tab,bool focus=true){var previous=editorTab;editorTab=Math.Clamp(tab,0,2);EditorScroll.Visibility=editorTab==0?Visibility.Visible:Visibility.Collapsed;MultimediaScroll.Visibility=editorTab==1?Visibility.Visible:Visibility.Collapsed;OptionsScroll.Visibility=editorTab==2?Visibility.Visible:Visibility.Collapsed;InformationTabButton.Tag=(editorTab==0).ToString();MultimediaTabButton.Tag=(editorTab==1).ToString();OptionsTabButton.Tag=(editorTab==2).ToString();ConsoleUiMotion.Crossfade(EditorContent(),ReduceMotion,Math.Sign(editorTab-previous));if(focus)FocusRoot();}
     private FrameworkElement EditorContent()=>editorTab switch{1=>MultimediaScroll,2=>OptionsScroll,_=>EditorScroll};
@@ -151,11 +151,11 @@ public partial class ConsoleGameEditorOverlay:UserControl
 
     private async void SearchImages_Click(object sender,RoutedEventArgs e)
     {
-        if(model is null||multimediaRefresh is null||selector is null||searching)return;CancelDispose(ref searchCancellation);searchCancellation=new();var token=searchCancellation.Token;searching=true;SearchImagesButton.IsEnabled=false;SearchStatus.Text="Buscando nuevas imágenes…";var draft=GameEditorWorkflow.Clone(model.Game);var temporaryId=Guid.NewGuid();draft.Id=temporaryId;
-        try{var result=await multimediaRefresh.RefreshAsync(draft,ct:token);token.ThrowIfCancellationRequested();rankings.Clear();foreach(var value in result.Rankings)rankings[value.Key]=value.Value;VisualPreviewImageCache.QueueWarmup(model.Game,result.Rankings,true);model.SetAlternatives(result.Rankings);SearchStatus.Text=result.Message;OpenMedia(VisualAssetLogicalType.Cover);}
+        if(model is null||multimediaRefresh is null||selector is null||searching)return;CancelDispose(ref searchCancellation);searchCancellation=new();var token=searchCancellation.Token;searching=true;SearchImagesButton.Content="Buscando…";SearchStatus.Text="Buscando nuevas imágenes…";var draft=GameEditorWorkflow.Clone(model.Game);var temporaryId=Guid.NewGuid();draft.Id=temporaryId;
+        try{var result=await multimediaRefresh.RefreshAsync(draft,ct:token);token.ThrowIfCancellationRequested();rankings.Clear();foreach(var value in result.Rankings)rankings[value.Key]=value.Value;VisualPreviewImageCache.QueueWarmup(model.Game,result.Rankings,true);model.SetAlternatives(result.Rankings);SearchStatus.Text=result.Message;RefreshValues();OpenMedia(VisualAssetLogicalType.Cover);}
         catch(OperationCanceledException)when(token.IsCancellationRequested){}
         catch(Exception ex){SearchStatus.Text="No se pudo actualizar la multimedia: "+ex.Message;}
-        finally{selector.CleanupUncommitted(temporaryId);if(!token.IsCancellationRequested){searching=false;SearchImagesButton.IsEnabled=true;}}
+        finally{selector.CleanupUncommitted(temporaryId);if(!token.IsCancellationRequested){searching=false;SearchImagesButton.Content=SearchImagesLabel;}}
     }
 
     private async void Save_Click(object sender,RoutedEventArgs e)

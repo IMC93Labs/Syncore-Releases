@@ -69,7 +69,7 @@ public sealed class ConsoleGameEditorV1015Rc10Tests
     [Fact]
     public void LayoutFitsTelevisionResolutionsAndSupportsScrolling()
     {
-        var xaml=AppFile("ConsoleGameEditorOverlay.xaml");Assert.Contains("MaxWidth=\"1420\" MaxHeight=\"940\"",xaml);Assert.Contains("VerticalScrollBarVisibility=\"Auto\"",xaml);Assert.Contains("Width=\"1480\" MaxHeight=\"920\"",xaml);Assert.Contains("UniformGrid Columns=\"10\"",xaml);Assert.Contains("BringIntoView",AppFile("ConsoleGameEditorOverlay.xaml.cs"));
+        var xaml=AppFile("ConsoleGameEditorOverlay.xaml");Assert.Contains("MaxWidth=\"1420\" MaxHeight=\"940\"",xaml);Assert.Contains("VerticalScrollBarVisibility=\"Auto\"",xaml);Assert.Contains("MaxWidth=\"1480\" MaxHeight=\"920\" Width=\"Auto\"",xaml);Assert.Contains("UniformGrid Columns=\"10\"",xaml);Assert.Contains("BringIntoView",AppFile("ConsoleGameEditorOverlay.xaml.cs"));
     }
 
     [Fact]
