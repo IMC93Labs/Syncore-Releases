@@ -11,7 +11,7 @@ Criterio de «funciona»: el servicio llega a `Active` con evaluaciones verifica
 | Project Wingman | DX11 | Funciona, con aviso de profundidad de otro tamaño (1707x960 frente a 2544x1432) |
 | Tavern Keeper | DX11 (Unity) | ON correcto, pero el juego recrea el dispositivo a los ~5 s y se pierde el canal |
 | GERONIMO | DX12 (UE) | No disponible: profundidad multimuestra (MSAA) que ReShade no puede leer |
-| Metal Gear Solid Delta | DX12 (UE5) | ON → «Se perdió el canal verificado del renderer». Ya tenía una instalación nativa previa que no se tocó |
+| Metal Gear Solid Delta | DX12 (UE5) | **No concluyente.** En la prueba, ON → «Se perdió el canal verificado del renderer», pero se activó durante la carga. El propietario indica que en juego le funciona; el barrido no lo ha verificado. Ya tenía una instalación nativa previa que no se tocó |
 | Entity: The Black Day | DX12 (UE5) | Ver abajo |
 | The Sims 4 | DX11 | Nunca llega a «disponible» (canal sin verificar) |
 | Forza Horizon 6, GTA V, RDR2, Project CARS 3, Ready or Not, Super Woden, Ground of Aces, The Precinct | — | Sin probar (anti-cheat, launcher o partida del usuario) |
