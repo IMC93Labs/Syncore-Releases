@@ -26,7 +26,7 @@ public sealed class SynCoreMediaPickerV3B5ATests
         var root=AppRoot();var view=File.ReadAllText(Path.Combine(root,"VisualCandidatePickerWindow.xaml"));var code=File.ReadAllText(Path.Combine(root,"VisualCandidatePickerWindow.xaml.cs"));var add=File.ReadAllText(Path.Combine(root,"AddGameWizardWindow.xaml.cs"));var edit=File.ReadAllText(Path.Combine(root,"GameEditorWindow.xaml.cs"));
         foreach(var value in new[]{"Tag=\"Cover\"","Tag=\"FullscreenBackground\"","Tag=\"Logo\"","SearchNewImages_Click","CandidateList_SelectionChanged","CandidateList_PreviewKeyDown","Apply_Click","IsCancel=\"True\"","EmptyResults","MediaTransparencyBrush","SynCore.MediaPickerItem"})Assert.Contains(value,view);
         foreach(var value in new[]{"multimediaRefresh.RefreshAsync(game,ct:token)","PrepareCandidateAsync","changes[selectedType]","DialogResult=true","public IReadOnlyCollection<VisualAssetPickerChange> Changes"})Assert.Contains(value,code);
-        Assert.Contains("new VisualCandidatePickerWindow(Game",add);Assert.Contains("CleanupDraft",add);Assert.Contains("new VisualCandidatePickerWindow(model.Game",edit);Assert.Contains("GameMultimediaSelectionService.ApplyAsync",edit);
+        Assert.Contains("new VisualCandidatePickerWindow(Game",add);Assert.Contains("FinishDraftMultimedia",add);Assert.Contains("new VisualCandidatePickerWindow(model.Game",edit);Assert.Contains("GameMultimediaSelectionService.ApplyAsync",edit);
     }
 
     [Fact] public void EmptyPickerRendersOnStaAndClosingDoesNotPersistOrDuplicateDraft()=>OnSta(() =>

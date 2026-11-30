@@ -91,7 +91,7 @@ public sealed partial class SteamPublicMetadataProvider:IProgressiveGameMetadata
 
         if(string.IsNullOrWhiteSpace(title)&&string.IsNullOrWhiteSpace(description)&&cover.Path is null&&background.Path is null&&logo.Path is null){document?.Dispose();if(detailsFailure is not null)throw detailsFailure;return null;}var metadata=new GameMetadata
         {
-            OfficialTitle=title,ProviderId=ProviderId,ExternalId=externalId,Description=description,TitleSourceUrl=data is null?storeUrl:detailsUrl,
+            OfficialTitle=title,ProviderId=ProviderId,ExternalId=externalId,IsAdditionalContent=data is { } kindData&&kindData.TryGetProperty("type",out var kind)&&string.Equals(kind.GetString(),"dlc",StringComparison.OrdinalIgnoreCase),Description=description,TitleSourceUrl=data is null?storeUrl:detailsUrl,
             DescriptionSourceUrl=descriptionSource,DescriptionLanguage=language,Developer=data is { } developerData?FirstString(developerData,"developers"):store?.Developer,Publisher=data is { } publisherData?FirstString(publisherData,"publishers"):store?.Publisher,
             Genres=data is { } genreData?ReadNames(genreData,"genres"):[],Platforms=data is { } platformData?ReadPlatforms(platformData):[],ReleaseDate=data is { } releaseData?ReadReleaseDate(releaseData):store?.ReleaseDate,CoverPath=cover.Path,CoverSourceUrl=cover.SourceUrl,
             BackgroundPath=background.Path,BackgroundSourceUrl=background.SourceUrl,LogoPath=logo.Path,UpdatedUtc=DateTimeOffset.UtcNow

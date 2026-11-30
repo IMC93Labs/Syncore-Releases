@@ -154,6 +154,14 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public async Task<GameCandidate> InspectManualAsync(string value)=>await discovery.InspectManualAsync(value);
     public (Game Game,GameInstallation Installation) CreateDraft(GameCandidate candidate){var launch=candidate.LaunchPath??candidate.SourcePath;var proposed=candidate.ResolvedExecutablePath??(candidate.ResolvedTarget?.EndsWith(".exe",StringComparison.OrdinalIgnoreCase)==true?candidate.ResolvedTarget:null);var resolved=!string.IsNullOrWhiteSpace(proposed)&&File.Exists(proposed)&&Path.GetExtension(proposed).Equals(".exe",StringComparison.OrdinalIgnoreCase)?Path.GetFullPath(proposed):null;var game=new Game{Name=candidate.SuggestedName,SortName=candidate.SuggestedName,ExecutablePath=resolved,ShortcutPath=launch.EndsWith(".lnk",StringComparison.OrdinalIgnoreCase)?launch:null,LaunchUri=candidate.Kind==LaunchTargetKind.Uri?candidate.ResolvedTarget??candidate.SourcePath:null,Arguments=candidate.Arguments,WorkingDirectory=candidate.WorkingDirectory,MainProcessName=resolved is null?null:candidate.MainProcessName,IconPath=candidate.IconPath,Developer=candidate.CompanyName,LocalProductName=candidate.ProductName,LocalFileDescription=candidate.FileDescription,LocalCompanyName=candidate.CompanyName,LocalProductVersion=candidate.ProductVersion};var installation=new GameInstallation{GameId=game.Id,DeviceId=library.CurrentDeviceId,IsInstalled=candidate.Kind!=LaunchTargetKind.Manual,LaunchPath=candidate.Kind==LaunchTargetKind.Uri?null:launch,ResolvedExecutablePath=resolved,ExecutablePath=resolved,ShortcutPath=launch.EndsWith(".lnk",StringComparison.OrdinalIgnoreCase)?launch:null,LaunchUri=candidate.Kind==LaunchTargetKind.Uri?candidate.ResolvedTarget??candidate.SourcePath:null,Arguments=candidate.Arguments,WorkingDirectory=candidate.WorkingDirectory,MainProcessName=resolved is null?null:candidate.MainProcessName,DetectedSource=candidate.DetectionSource};return(game,installation);}
     public Task SaveGameAsync(Game game,GameInstallation installation)=>SaveGameCoreAsync(game,installation,false);
+    // Artwork and details only: nothing about how the game starts is touched, so it does not need to be installed.
+    internal async Task SaveCardAsync(Game game)
+    {
+        var saved=await library.SaveAsync(game,null);
+        await remoteLibrary.SaveGameProfileAsync(saved);Status=$"Ficha de '{saved.Name}' guardada.";
+        await RefreshGameHealthAsync(saved.Id);
+        if(IsGoogleDriveConnected)_ = SynchronizeLibraryStateInBackgroundAsync(saved.Id,$"Ficha de '{saved.Name}' guardada y sincronizada.");
+    }
     internal async Task StageImportedActivationAsync(Game game,GameInstallation installation)
     {
         var existing=await games.GetAsync(game.Id)??throw new InvalidOperationException("La ficha importada ya no existe.");
@@ -247,6 +255,17 @@ public sealed class MainViewModel : INotifyPropertyChanged
         if(games is null)return string.Empty;
         static string FileState(string? path){if(string.IsNullOrWhiteSpace(path))return "";var file=new FileInfo(path);return file.Exists?$"{path}*{file.Length}*{file.LastWriteTimeUtc.Ticks}":path;}
         return string.Join(Environment.NewLine,(await games.GetAllAsync()).OrderBy(game=>game.Id).Select(game=>string.Join("|",game.Id,game.Name,game.IsRemovedFromLibrary,game.TrackedPlayTime+game.ImportedPlayTime,game.LastPlayedUtc,FileState(game.IconPath),FileState(game.CoverPath),FileState(game.BackgroundPath))));
+    }
+    // An automatic logo is stored as soon as it is chosen; a cancelled edit puts the previous one back.
+    internal async Task RestoreCardLogoAsync(Game original)
+    {
+        var logoField=nameof(Game.LogoPath);
+        if(await games.GetAsync(original.Id) is not {} stored)return;
+        var wasManual=original.UserEditedMetadataFields.Contains(logoField);
+        if(stored.LogoPath==original.LogoPath&&stored.UserEditedMetadataFields.Contains(logoField)==wasManual)return;
+        stored.LogoPath=original.LogoPath;
+        if(wasManual)stored.UserEditedMetadataFields.Add(logoField);else stored.UserEditedMetadataFields.Remove(logoField);
+        await games.UpsertAsync(stored);
     }
     private async Task SynchronizeLibraryStateInBackgroundAsync(Guid gameId,string completed)
     {

@@ -60,7 +60,7 @@ public partial class AddGameWizardWindow : Window
         if(importedActivation is not null){Title="Configurar partidas importadas";ReviewNoticeText.Text="Se actualizará la ficha importada existente. Current, SaveSetId e historial protegido no se reemplazarán hasta completar las validaciones.";}
         localCandidates=assistant.BuildLocalCandidates(analysis);SearchBox.Text=localCandidates.First().SuggestedName;CandidateList.ItemsSource=localCandidates;CandidateList.SelectedIndex=-1;
         var launch=installation.LaunchPath??installation.ShortcutPath??analysis.LaunchPath??analysis.SourcePath;var proposed=installation.ResolvedExecutablePath??installation.ExecutablePath??analysis.ResolvedExecutablePath;var resolved=ValidResolvedExecutable(proposed);TargetText.Text=launch is null?installation.LaunchUri??"Se localizará después":$"Launcher: {Path.GetFileName(launch)}"+(resolved is null?"":$"\nEjecutable detectado: {Path.GetFileName(resolved)}");LocalExecutableName.Text=Path.GetFileName(launch??analysis.SourcePath);LocalExecutableIcon.Source=LoadLocalImage(analysis.IconPath);diagnostics?.Write($"SelectedLaunchPath={Path.GetFileName(launch)??""}");diagnostics?.Write($"ResolvedExecutable={Path.GetFileName(resolved)??"null"}");diagnostics?.Write($"ResolvedExists={resolved is not null}");
-        mediaActivationGuard.Arm(TimeSpan.FromMilliseconds(450));PreviewMouseDown+=IgnoreResidualMouseInput;PreviewMouseUp+=IgnoreResidualMouseInput;LoadPreview();theme.Attach(this);Closed+=(_,_)=>{CancelPending();if(!committed)CleanupDraftMultimedia();};
+        mediaActivationGuard.Arm(TimeSpan.FromMilliseconds(450));PreviewMouseDown+=IgnoreResidualMouseInput;PreviewMouseUp+=IgnoreResidualMouseInput;if(importedActivation is not null)ProtectExistingMedia(game.Id);LoadPreview();theme.Attach(this);Closed+=(_,_)=>{CancelPending();FinishDraftMultimedia();};
     }
 
     private async void Window_Loaded(object sender,RoutedEventArgs e)
@@ -79,7 +79,8 @@ public partial class AddGameWizardWindow : Window
         Top=Math.Clamp(centerY-Height/2,area.Top+margin,area.Bottom-margin-Height);
         ApplyResponsiveLayout();SearchBox.Focus();if(deviceViewModel is not null)await LoadConfirmedManualRecoverySuggestionAsync();
         RuntimeLifecycleDiagnostics.Candidate("WizardLoaded");
-        await SearchCandidatesAsync(SearchBox.Text,true);
+        // Opening an existing card never searches or changes anything on its own.
+        if(editModel is null)await SearchCandidatesAsync(SearchBox.Text,true);
     }
     private void IgnoreResidualMouseInput(object sender,MouseButtonEventArgs e){if(mediaActivationGuard.IsBlocked)e.Handled=true;}
     private void Window_SizeChanged(object sender,SizeChangedEventArgs e)=>ApplyResponsiveLayout();
@@ -188,7 +189,7 @@ public partial class AddGameWizardWindow : Window
     private void Cancel_Click(object sender,RoutedEventArgs e){if(deviceConfiguring)return;CancelPending();if(IntegratedCompleted is not null){IntegratedCompleted(false);return;}DialogResult=false;}
     private async void Search_Click(object sender,RoutedEventArgs e)
     {
-        if(string.IsNullOrWhiteSpace(SearchBox.Text)){ThemedDialogWindow.Show("Búsqueda requerida","Escribe el nombre del juego.",owner:this);return;}
+        if(string.IsNullOrWhiteSpace(SearchBox.Text)){ThemedDialogWindow.Show("Búsqueda requerida","Escribe el nombre del juego.",owner:DialogOwner);return;}
         await SearchCandidatesAsync(SearchBox.Text,false);
     }
     private async void UseDetected_Click(object sender,RoutedEventArgs e){SearchBox.Text=localCandidates.First().SuggestedName;await SearchCandidatesAsync(SearchBox.Text,true);}
@@ -200,18 +201,20 @@ public partial class AddGameWizardWindow : Window
         searchCancellation?.Cancel();searchCancellation?.Dispose();searchCancellation=new CancellationTokenSource();var ct=searchCancellation.Token;var generation=++preloadGeneration;candidatePreloads=new Dictionary<string,Task<CandidatePreloadResult>>();comparison.Cancel();selectedPreview=null;CandidateList.SelectedIndex=-1;CandidateList.ItemsSource=null;SetCandidateSearchBusy(true);ResetCandidatePreview("Buscando candidatos…");
         try
         {
-            var partial=new Progress<GameCandidateSearchResult>(value=>{if(ct.IsCancellationRequested||generation!=preloadGeneration)return;var candidates=IncludeExistingCandidate(value.Candidates);RuntimeLifecycleDiagnostics.Candidate("CandidatePartialBeforeBind");CandidateList.ItemsSource=candidates;CandidateCountText.Text=$"{value.OnlineResultCount} coincidencia(s) Steam";CandidateList.SelectedItem=deviceViewModel is not null?analysis:candidates.FirstOrDefault(candidate=>candidate.IsRemoteCandidate)??candidates.FirstOrDefault();});var result=useDetectedMetadata?await assistant.SearchForAnalysisAsync(analysis,partial,ct):await assistant.SearchWithContextAsync(query,analysis,partial,ct);RuntimeLifecycleDiagnostics.Candidate("CandidateSearchResultsReady");var listed=IncludeExistingCandidate(result.Candidates);CandidateList.ItemsSource=listed;CandidateCountText.Text=result.OnlineResultCount>0?$"{result.OnlineResultCount} coincidencia(s) online":"No se encontraron coincidencias online";StartCandidatePreload(result.Candidates,generation,ct);CandidateList.SelectedItem=deviceViewModel is not null?analysis:listed.FirstOrDefault(candidate=>candidate.IsRemoteCandidate)??listed.FirstOrDefault();RuntimeLifecycleDiagnostics.Candidate("CandidateCardsBound");
+            var partial=new Progress<GameCandidateSearchResult>(value=>{if(ct.IsCancellationRequested||generation!=preloadGeneration)return;var candidates=IncludeExistingCandidate(value.Candidates);RuntimeLifecycleDiagnostics.Candidate("CandidatePartialBeforeBind");CandidateList.ItemsSource=candidates;CandidateCountText.Text=$"{value.OnlineResultCount} coincidencia(s) Steam";CandidateList.SelectedItem=editModel is not null?null:deviceViewModel is not null?analysis:candidates.FirstOrDefault(candidate=>candidate.IsRemoteCandidate)??candidates.FirstOrDefault();});var result=useDetectedMetadata?await assistant.SearchForAnalysisAsync(analysis,partial,ct):await assistant.SearchWithContextAsync(query,analysis,partial,ct);RuntimeLifecycleDiagnostics.Candidate("CandidateSearchResultsReady");var listed=IncludeExistingCandidate(result.Candidates);CandidateList.ItemsSource=listed;CandidateCountText.Text=result.OnlineResultCount>0?$"{result.OnlineResultCount} coincidencia(s) online":"No se encontraron coincidencias online";StartCandidatePreload(result.Candidates,generation,ct);CandidateList.SelectedItem=editModel is not null?null:deviceViewModel is not null?analysis:listed.FirstOrDefault(candidate=>candidate.IsRemoteCandidate)??listed.FirstOrDefault();RuntimeLifecycleDiagnostics.Candidate("CandidateCardsBound");if(editModel is not null)ResetCandidatePreview(CandidateList.Items.Count>0?"Selecciona un resultado para ver sus detalles.":"No hay resultados. Prueba a buscar con otro nombre.");
         }
         catch(OperationCanceledException) when(ct.IsCancellationRequested){return;}
         catch(Exception ex)
         {
             RuntimeLifecycleDiagnostics.Candidate("CandidateSearchFallback:"+ex.GetType().Name);
-            var fallback=IncludeExistingCandidate([assistant.CreateManualCandidate(analysis,useDetectedMetadata?analysis.SuggestedName:query)]);CandidateList.ItemsSource=fallback;CandidateList.SelectedItem=deviceViewModel is not null?analysis:fallback[0];CandidateCountText.Text="No se pudo conectar. Reintentar";CandidatePreviewStatus.Text="No se pudo conectar. Reintentar";
+            var fallback=IncludeExistingCandidate([assistant.CreateManualCandidate(analysis,useDetectedMetadata?analysis.SuggestedName:query)]);CandidateList.ItemsSource=fallback;CandidateList.SelectedItem=editModel is not null?null:deviceViewModel is not null?analysis:fallback[0];CandidateCountText.Text="No se pudo conectar. Reintentar";CandidatePreviewStatus.Text="No se pudo conectar. Reintentar";
         }
         finally{if(!ct.IsCancellationRequested)SetCandidateSearchBusy(false);}
     }
 
-    private IReadOnlyList<GameCandidate> IncludeExistingCandidate(IReadOnlyList<GameCandidate> candidates)=>deviceViewModel is null
+    // Editing offers only store results: the card itself is already the manual one.
+    private IReadOnlyList<GameCandidate> IncludeExistingCandidate(IReadOnlyList<GameCandidate> candidates)=>editModel is not null
+        ?candidates.Where(candidate=>!candidate.IsManualConfiguration).ToArray():deviceViewModel is null
         ?candidates:[analysis,..candidates.Where(candidate=>!ReferenceEquals(candidate,analysis))];
 
     private void StartCandidatePreload(IReadOnlyList<GameCandidate> candidates,long generation,CancellationToken ct)
@@ -224,7 +227,7 @@ public partial class AddGameWizardWindow : Window
 
     private async Task FinalizeCandidatePreloadAsync(IReadOnlyList<GameCandidate> candidates,IReadOnlyList<Task<CandidatePreloadResult>> tasks,long generation,CancellationToken ct)
     {
-        try{await Task.WhenAll(tasks);if(ct.IsCancellationRequested||generation!=preloadGeneration)return;await Dispatcher.InvokeAsync(()=>{var selected=CandidateList.SelectedItem as GameCandidate;var filtered=CandidateQualityFilter.Finalize(candidates);assistant.LogFinalCandidates(filtered);var listed=IncludeExistingCandidate(filtered);CandidateList.ItemsSource=listed;CandidateCountText.Text=$"{filtered.Count(candidate=>candidate.IsRemoteCandidate)} coincidencia(s) online";CandidateList.SelectedItem=selected is not null&&listed.Contains(selected)?selected:deviceViewModel is not null?analysis:listed.FirstOrDefault(candidate=>candidate.IsRemoteCandidate)??listed.FirstOrDefault();});}catch(OperationCanceledException) when(ct.IsCancellationRequested){}
+        try{await Task.WhenAll(tasks);if(ct.IsCancellationRequested||generation!=preloadGeneration)return;await Dispatcher.InvokeAsync(()=>{var selected=CandidateList.SelectedItem as GameCandidate;var filtered=CandidateQualityFilter.Finalize(candidates);assistant.LogFinalCandidates(filtered);var listed=IncludeExistingCandidate(filtered);CandidateList.ItemsSource=listed;CandidateCountText.Text=$"{filtered.Count(candidate=>candidate.IsRemoteCandidate)} coincidencia(s) online";CandidateList.SelectedItem=selected is not null&&listed.Contains(selected)?selected:editModel is not null?null:deviceViewModel is not null?analysis:listed.FirstOrDefault(candidate=>candidate.IsRemoteCandidate)??listed.FirstOrDefault();});}catch(OperationCanceledException) when(ct.IsCancellationRequested){}
     }
 
     private async void CandidateList_SelectionChanged(object sender,SelectionChangedEventArgs e)
@@ -244,7 +247,8 @@ public partial class AddGameWizardWindow : Window
             else preview=await comparison.SelectAsync(candidate,progress);
             if(preview is null||!ReferenceEquals(CandidateList.SelectedItem,candidate))return;
             selectedPreview=preview;candidate.DetailsLoadState=CandidateDetailsLoadState.Loaded;AssociateMetadata(candidate,preview.Metadata);var status=candidate.IsManualConfiguration?"Ficha manual preparada":preview.Metadata is null?"Steam no devolvió información para este candidato":preview.IsIncomplete?"Información parcial encontrada":"Información completa encontrada";ShowCandidate(candidate,preview.Metadata,status);CandidateList.Items.Refresh();
-            if(deviceViewModel is not null){Update();return;}
+            // Looking at a result never changes an existing card; "Usar este resultado" does.
+            if(editModel is not null||deviceViewModel is not null){Update();return;}
             artworkCancellation?.Cancel();artworkCancellation?.Dispose();artworkCancellation=new CancellationTokenSource();var artworkToken=artworkCancellation.Token;var request=++artworkGeneration;ApplyCandidateBasics(candidate);if(preview.Metadata is not null)GameMetadataMerger.ApplyWithoutVisualAssets(Game,preview.Metadata);await RefreshMultimediaAsync(preview.Metadata,artworkToken);if(!artworkToken.IsCancellationRequested&&request==artworkGeneration&&ReferenceEquals(CandidateList.SelectedItem,candidate)){iconPath=Game.IconPath??analysis.IconPath;coverPath=Game.CoverPath;backgroundPath=Game.FullscreenBackgroundPath??Game.BackgroundPath;RefreshArtworkPreview();ShowCandidate(candidate,preview.Metadata,CandidatePreviewStatus.Text,useDraftArtwork:true);}NextButton.IsEnabled=true;
         }
         catch(MetadataProviderException) when(ReferenceEquals(CandidateList.SelectedItem,candidate))
@@ -258,12 +262,13 @@ public partial class AddGameWizardWindow : Window
     private async void Next_Click(object sender,RoutedEventArgs e)
     {
         if(deviceViewModel is not null){await AdvanceDeviceAsync();return;}
+        if(editModel is not null){await UseSearchResultAsync();return;}
         if(page==0)
         {
             if(CandidateList.SelectedItem is not GameCandidate selected||selected.IsNone||selectedPreview is null||!ReferenceEquals(selectedPreview.Candidate,selected)){return;}
             if(lastSearchWasManual&&selected.IsRemoteCandidate)await assistant.RememberIdentityAsync(analysis,selected);confirmedCandidate=selected;ApplyCandidateBasics(selected);if(selectedPreview.Metadata is not null)GameMetadataMerger.ApplyWithoutVisualAssets(Game,selectedPreview.Metadata);await RefreshMultimediaAsync(selectedPreview.Metadata);EnsureAutomaticIcon();LoadPreview();page=1;Update();return;
         }
-        if(page==1&&string.IsNullOrWhiteSpace(NameBox.Text)){ThemedDialogWindow.Show("Nombre requerido","Escribe un nombre para el juego.",owner:this);return;}
+        if(page==1&&string.IsNullOrWhiteSpace(NameBox.Text)){ThemedDialogWindow.Show("Nombre requerido","Escribe un nombre para el juego.",owner:DialogOwner);return;}
         if(page==2&&importedActivation is not null&&!HasValidImportedSavePath()){UpdateImportedSavePathValidation();SavePathBox.Focus();return;}
         if(page<3){ApplyPreview();page++;Update();if(page==2)await LoadImportedPreviewAsync();return;}
         ApplyPreview();if(!await CompleteImportedActivationAsync())return;committed=true;if(IntegratedCompleted is not null){IntegratedCompleted(true);return;}if(importedActivation is not null){Close();return;}DialogResult=true;
@@ -279,7 +284,7 @@ public partial class AddGameWizardWindow : Window
 
     private static void AssociateMetadata(GameCandidate candidate,GameMetadata? metadata)
     {
-        if(metadata is null)return;candidate.SuggestedName=metadata.OfficialTitle??candidate.SuggestedName;candidate.ReleaseYear=metadata.Year;candidate.Developer=metadata.Developer;candidate.Publisher=metadata.Publisher;candidate.Description=metadata.Description;candidate.DescriptionLanguage=metadata.DescriptionLanguage;candidate.CoverPath=metadata.CoverPath;candidate.BackgroundPath=metadata.BackgroundPath;candidate.LogoPath=metadata.LogoPath;
+        if(metadata is null)return;candidate.SuggestedName=metadata.OfficialTitle??candidate.SuggestedName;candidate.ReleaseYear=metadata.Year;candidate.Developer=metadata.Developer;candidate.Publisher=metadata.Publisher;candidate.Description=metadata.Description;candidate.DescriptionLanguage=metadata.DescriptionLanguage;candidate.CoverPath=metadata.CoverPath;candidate.BackgroundPath=metadata.BackgroundPath;candidate.LogoPath=metadata.LogoPath;candidate.IsAdditionalContent=metadata.IsAdditionalContent;
     }
     private async Task RefreshMultimediaAsync(GameMetadata? steamMetadata,CancellationToken ct=default)
     {
@@ -288,7 +293,9 @@ public partial class AddGameWizardWindow : Window
     private async void OpenMultimedia_Click(object sender,RoutedEventArgs e)
     {
         if(draftMultimedia is null||visualSelector is null)return;
-        if(!draftMultimedia.HasLoaded&&selectedPreview is not null)
+        // Keep what is typed in the card before the picker reloads it.
+        if(page==1)ApplyPreview();
+        if(editModel is null&&!draftMultimedia.HasLoaded&&selectedPreview is not null)
         {
             if(deviceViewModel is null)
             {
@@ -314,10 +321,6 @@ public partial class AddGameWizardWindow : Window
         artworkCancellation?.Cancel();artworkGeneration++;await draftMultimedia.ApplyAsync(changes);LoadPreview();
         if(CandidateList.SelectedItem is GameCandidate selectedCandidate)ShowCandidate(selectedCandidate,selectedPreview?.Metadata,CandidatePreviewStatus.Text,useDraftArtwork:true);
     }
-    private void CleanupDraftMultimedia()
-    {
-        draftMultimedia?.Cleanup();
-    }
     private void ApplyCandidateBasics(GameCandidate selected)
     {
         if(!Game.UserEditedMetadataFields.Contains(nameof(Game.Name))){Game.Name=selected.SuggestedName;Game.SortName=Game.Name;}
@@ -333,7 +336,7 @@ public partial class AddGameWizardWindow : Window
             candidate.CoverPath=Game.CoverPath;candidate.BackgroundPath=Game.FullscreenBackgroundPath??Game.BackgroundPath;
             if(CandidateList.ItemContainerGenerator.ContainerFromItem(candidate) is DependencyObject container)RefreshCandidateCardBindings(container);
         }
-        CandidatePreviewStatus.Text=status;CandidateTitle.Text=metadata?.OfficialTitle??candidate.SuggestedName;var year=metadata?.Year??candidate.ReleaseYear;var studio=metadata?.Developer??candidate.Developer;var publisher=metadata?.Publisher??candidate.Publisher;CandidateBasicData.Text=string.Join(" · ",new[]{year?.ToString(),studio,publisher}.Where(value=>!string.IsNullOrWhiteSpace(value)));CandidateSource.Text=candidate.Provenance;CandidateMatch.Text=string.IsNullOrWhiteSpace(candidate.ProviderId)?candidate.DetectionSource:$"Proveedor: {candidate.ProviderDisplay} · ID: {candidate.ExternalId}";CandidateDescription.Text=metadata?.Description??candidate.Description??"Descripción no disponible; el candidato sigue siendo seleccionable.";var cover=(useDraftArtwork||Game.UserEditedMetadataFields.Contains(nameof(Game.CoverPath)))?Game.CoverPath:metadata?.CoverPath??candidate.CoverPath??candidate.ThumbnailPath;var background=(useDraftArtwork||Game.UserEditedMetadataFields.Contains(nameof(Game.BackgroundPath)))?Game.FullscreenBackgroundPath??Game.BackgroundPath:metadata?.BackgroundPath??candidate.BackgroundPath;candidatePreviewCancellation?.Cancel();candidatePreviewCancellation?.Dispose();candidatePreviewCancellation=new();var request=++candidatePreviewGeneration;SetCandidateImage(CandidateCover,CandidateCoverPlaceholder,cover,request,candidatePreviewCancellation.Token,"portada");SetCandidateImage(CandidateBackground,CandidateBackgroundPlaceholder,background,request,candidatePreviewCancellation.Token,"fondo");CandidateMissingData.Text=string.Join("  ·  ",new[]{string.IsNullOrWhiteSpace(cover)?"○ Sin portada":"● Portada",string.IsNullOrWhiteSpace(background)?"○ Sin fondo":"● Fondo",string.IsNullOrWhiteSpace(metadata?.Description??candidate.Description)?"○ Sin descripción":"● Descripción"});
+        CandidatePreviewStatus.Text=status;CandidateTitle.Text=metadata?.OfficialTitle??candidate.SuggestedName;var year=metadata?.Year??candidate.ReleaseYear;var studio=metadata?.Developer??candidate.Developer;var publisher=metadata?.Publisher??candidate.Publisher;CandidateBasicData.Text=string.Join(" · ",new[]{year?.ToString(),studio,publisher}.Where(value=>!string.IsNullOrWhiteSpace(value)));CandidateSource.Text=candidate.Provenance;CandidateMatch.Text=string.IsNullOrWhiteSpace(candidate.ProviderId)?candidate.DetectionSource:$"Proveedor: {candidate.ProviderDisplay} · ID: {candidate.ExternalId}";CandidateDescription.Text=metadata?.Description??candidate.Description??"Descripción no disponible; el candidato sigue siendo seleccionable.";var cover=(useDraftArtwork||editModel is null&&Game.UserEditedMetadataFields.Contains(nameof(Game.CoverPath)))?Game.CoverPath:metadata?.CoverPath??candidate.CoverPath??candidate.ThumbnailPath;var background=(useDraftArtwork||editModel is null&&Game.UserEditedMetadataFields.Contains(nameof(Game.BackgroundPath)))?Game.FullscreenBackgroundPath??Game.BackgroundPath:metadata?.BackgroundPath??candidate.BackgroundPath;candidatePreviewCancellation?.Cancel();candidatePreviewCancellation?.Dispose();candidatePreviewCancellation=new();var request=++candidatePreviewGeneration;SetCandidateImage(CandidateCover,CandidateCoverPlaceholder,cover,request,candidatePreviewCancellation.Token,"portada");SetCandidateImage(CandidateBackground,CandidateBackgroundPlaceholder,background,request,candidatePreviewCancellation.Token,"fondo");CandidateMissingData.Text=string.Join("  ·  ",new[]{string.IsNullOrWhiteSpace(cover)?"○ Sin portada":"● Portada",string.IsNullOrWhiteSpace(background)?"○ Sin fondo":"● Fondo",string.IsNullOrWhiteSpace(metadata?.Description??candidate.Description)?"○ Sin descripción":"● Descripción"});
     }
     private static void RefreshCandidateCardBindings(DependencyObject root)
     {
@@ -378,8 +381,10 @@ public partial class AddGameWizardWindow : Window
     private void LocalIconMedia_Click(object sender,MouseButtonEventArgs e)=>OpenArtworkViewer(LocalExecutableIcon.Source,"Icono · "+LocalExecutableName.Text,nameof(Game.IconPath));
     private void SummaryIconMedia_Click(object sender,MouseButtonEventArgs e)=>OpenArtworkViewer(PreviewIcon.Source,"Icono · "+NameBox.Text,nameof(Game.IconPath));
     private void SummaryCoverMedia_Click(object sender,MouseButtonEventArgs e)=>OpenArtworkViewer(PreviewCover.Source,"Portada · "+NameBox.Text,nameof(Game.CoverPath));
+    private void SummaryLogoMedia_Click(object sender,MouseButtonEventArgs e){if(mediaActivationGuard.CanActivate(draftMultimedia is not null))OpenMultimedia_Click(new Button{Tag=VisualAssetLogicalType.Logo.ToString()},new RoutedEventArgs());}
     private void SummaryBackgroundMedia_Click(object sender,MouseButtonEventArgs e)=>OpenArtworkViewer(PreviewBackground.Source,"Fondo · "+NameBox.Text,nameof(Game.BackgroundPath));
-    private void OpenArtworkViewer(ImageSource? source,string title,string field){if(!mediaActivationGuard.CanActivate(source is not null||draftMultimedia is not null))return;if(source is null){OpenMultimedia_Click(new Button{Tag=field==nameof(Game.IconPath)?VisualAssetLogicalType.Icon.ToString():field==nameof(Game.CoverPath)?VisualAssetLogicalType.Cover.ToString():VisualAssetLogicalType.FullscreenBackground.ToString()},new RoutedEventArgs());return;}viewerField=field;ArtworkViewerImage.Source=source;ArtworkViewerTitle.Text=title;ViewerChangeButton.Content=field==nameof(Game.IconPath)?"Cambiar icono":field==nameof(Game.CoverPath)?"Cambiar portada":"Cambiar fondo";ViewerChangeButton.IsEnabled=true;ArtworkViewer.Visibility=Visibility.Visible;ArtworkViewer.Focus();}
+    private void OpenArtworkViewer(ImageSource? source,string title,string field){if(!mediaActivationGuard.CanActivate(source is not null||draftMultimedia is not null))return;// While editing, pressing an image goes straight to choosing it.
+        if(source is null||editModel is not null){OpenMultimedia_Click(new Button{Tag=field==nameof(Game.IconPath)?VisualAssetLogicalType.Icon.ToString():field==nameof(Game.CoverPath)?VisualAssetLogicalType.Cover.ToString():VisualAssetLogicalType.FullscreenBackground.ToString()},new RoutedEventArgs());return;}viewerField=field;ArtworkViewerImage.Source=source;ArtworkViewerTitle.Text=title;ViewerChangeButton.Content=field==nameof(Game.IconPath)?"Cambiar icono":field==nameof(Game.CoverPath)?"Cambiar portada":"Cambiar fondo";ViewerChangeButton.IsEnabled=true;ArtworkViewer.Visibility=Visibility.Visible;ArtworkViewer.Focus();}
     private void CloseArtworkViewer_Click(object sender,RoutedEventArgs e)=>CloseArtworkViewer();
     private void CloseArtworkViewer(){ArtworkViewer.Visibility=Visibility.Collapsed;ArtworkViewerImage.Source=null;viewerField=null;if(page==0)CandidateList.Focus();else DescriptionBox.Focus();}
     private void ChangeArtworkFromViewer_Click(object sender,RoutedEventArgs e)
@@ -402,11 +407,13 @@ public partial class AddGameWizardWindow : Window
         static string? Normalized(string? value)=>string.IsNullOrWhiteSpace(value)?null:value.Trim();
         void Edited(string field,string? before,string? after){if(!string.Equals(Normalized(before),Normalized(after),StringComparison.Ordinal))Game.UserEditedMetadataFields.Add(field);}
         var releaseText=Game.ReleaseDate?.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture);var genres=string.Join(", ",Game.Genres);var platforms=string.Join(", ",Game.Platforms);
-        Edited(nameof(Game.Name),Game.Name,NameBox.Text);Edited(nameof(Game.Developer),Game.Developer,DeveloperBox.Text);Edited(nameof(Game.Publisher),Game.Publisher,PublisherBox.Text);Edited(nameof(Game.Description),Game.Description,DescriptionBox.Text);Edited(nameof(Game.ReleaseDate),releaseText,ReleaseDateBox.Text);Edited(nameof(Game.Genres),genres,GenresBox.Text);Edited(nameof(Game.Platforms),platforms,PlatformsBox.Text);Edited(nameof(Game.IconPath),Game.IconPath,iconPath);Edited(nameof(Game.CoverPath),Game.CoverPath,coverPath);Edited(nameof(Game.BackgroundPath),Game.BackgroundPath,backgroundPath);
-        Game.Name=NameBox.Text.Trim();Game.SortName=Game.Name;Game.Developer=NullIfEmpty(DeveloperBox.Text);Game.Publisher=NullIfEmpty(PublisherBox.Text);Game.Description=NullIfEmpty(DescriptionBox.Text);Game.ReleaseDate=DateTimeOffset.TryParse(ReleaseDateBox.Text,CultureInfo.InvariantCulture,DateTimeStyles.AssumeUniversal,out var release)?release:null;Game.Genres=SplitValues(GenresBox.Text);Game.Platforms=SplitValues(PlatformsBox.Text);Game.IconPath=NullIfEmpty(iconPath);Game.CoverPath=NullIfEmpty(coverPath);Game.BackgroundPath=NullIfEmpty(backgroundPath);
+        Edited(nameof(Game.Name),Game.Name,NameBox.Text);Edited(nameof(Game.Developer),Game.Developer,DeveloperBox.Text);Edited(nameof(Game.Publisher),Game.Publisher,PublisherBox.Text);Edited(nameof(Game.Description),Game.Description,DescriptionBox.Text);Edited(nameof(Game.ReleaseDate),releaseText,ReleaseDateBox.Text);Edited(nameof(Game.Genres),genres,GenresBox.Text);Edited(nameof(Game.Platforms),platforms,PlatformsBox.Text);if(editModel is null){Edited(nameof(Game.IconPath),Game.IconPath,iconPath);Edited(nameof(Game.CoverPath),Game.CoverPath,coverPath);Edited(nameof(Game.BackgroundPath),Game.BackgroundPath,backgroundPath);}
+        var customSort=editModel is not null&&!string.IsNullOrWhiteSpace(Game.SortName)&&Game.SortName!=Game.Name;Game.Name=NameBox.Text.Trim();if(!customSort)Game.SortName=Game.Name;Game.Developer=NullIfEmpty(DeveloperBox.Text);Game.Publisher=NullIfEmpty(PublisherBox.Text);Game.Description=NullIfEmpty(DescriptionBox.Text);Game.ReleaseDate=DateTimeOffset.TryParse(ReleaseDateBox.Text,CultureInfo.InvariantCulture,DateTimeStyles.AssumeUniversal,out var release)?release:null;Game.Genres=SplitValues(GenresBox.Text);Game.Platforms=SplitValues(PlatformsBox.Text);
+        // An existing card keeps its image paths exactly; the picker is what changes them.
+        if(editModel is null){Game.IconPath=NullIfEmpty(iconPath);Game.CoverPath=NullIfEmpty(coverPath);Game.BackgroundPath=NullIfEmpty(backgroundPath);}
     }
-    private void LoadPreview(){NameBox.Text=Game.Name;DeveloperBox.Text=Game.Developer??"";PublisherBox.Text=Game.Publisher??"";ReleaseDateBox.Text=Game.ReleaseDate?.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture)??"";GenresBox.Text=string.Join(", ",Game.Genres);PlatformsBox.Text=string.Join(", ",Game.Platforms);ProviderBox.Text=confirmedCandidate?.ProviderDisplay??Game.MetadataProviderId??"Detectado localmente";ExternalIdBox.Text=confirmedCandidate?.ExternalId??Game.MetadataExternalId??"";DescriptionBox.Text=Game.Description??Game.LocalFileDescription??"";iconPath=Game.IconPath??analysis.IconPath;coverPath=Game.CoverPath;backgroundPath=Game.FullscreenBackgroundPath??Game.BackgroundPath;RefreshArtworkPreview();}
-    private void RefreshArtworkPreview(){var icon=LoadLocalImage(iconPath);LocalExecutableIcon.Source=icon;PreviewIcon.Source=icon;PreviewCover.Source=LoadLocalImage(coverPath);PreviewBackground.Source=LoadLocalImage(backgroundPath);IconPlaceholder.Visibility=PreviewIcon.Source is null?Visibility.Visible:Visibility.Collapsed;CoverPlaceholder.Visibility=PreviewCover.Source is null?Visibility.Visible:Visibility.Collapsed;BackgroundPlaceholder.Visibility=PreviewBackground.Source is null?Visibility.Visible:Visibility.Collapsed;DescriptionPlaceholder.Visibility=string.IsNullOrWhiteSpace(DescriptionBox.Text)?Visibility.Visible:Visibility.Collapsed;}
+    private void LoadPreview(){NameBox.Text=Game.Name;DeveloperBox.Text=Game.Developer??"";PublisherBox.Text=Game.Publisher??"";ReleaseDateBox.Text=Game.ReleaseDate?.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture)??"";GenresBox.Text=string.Join(", ",Game.Genres);PlatformsBox.Text=string.Join(", ",Game.Platforms);ProviderBox.Text=confirmedCandidate?.ProviderDisplay??Game.MetadataProviderId??"Detectado localmente";ExternalIdBox.Text=confirmedCandidate?.ExternalId??Game.MetadataExternalId??"";DescriptionBox.Text=Game.Description??(editModel is null?Game.LocalFileDescription:null)??"";iconPath=Game.IconPath??analysis.IconPath;coverPath=Game.CoverPath;backgroundPath=Game.FullscreenBackgroundPath??Game.BackgroundPath;RefreshArtworkPreview();}
+    private void RefreshArtworkPreview(){var icon=LoadLocalImage(iconPath);LocalExecutableIcon.Source=icon;PreviewIcon.Source=icon;PreviewCover.Source=LoadLocalImage(coverPath);PreviewBackground.Source=LoadLocalImage(backgroundPath);PreviewLogo.Source=LoadLocalImage(Game.LogoPath);LogoPlaceholder.Visibility=PreviewLogo.Source is null?Visibility.Visible:Visibility.Collapsed;IconPlaceholder.Visibility=PreviewIcon.Source is null?Visibility.Visible:Visibility.Collapsed;CoverPlaceholder.Visibility=PreviewCover.Source is null?Visibility.Visible:Visibility.Collapsed;BackgroundPlaceholder.Visibility=PreviewBackground.Source is null?Visibility.Visible:Visibility.Collapsed;DescriptionPlaceholder.Visibility=string.IsNullOrWhiteSpace(DescriptionBox.Text)?Visibility.Visible:Visibility.Collapsed;}
     private static string? ValidResolvedExecutable(string? path)=>!string.IsNullOrWhiteSpace(path)&&Path.IsPathFullyQualified(path)&&Path.GetExtension(path).Equals(".exe",StringComparison.OrdinalIgnoreCase)&&File.Exists(path)?Path.GetFullPath(path):null;
     private static BitmapImage? LoadLocalImage(string? path)
     {
@@ -418,6 +425,7 @@ public partial class AddGameWizardWindow : Window
     private void CancelPending(){CancelDeviceInspection();searchCancellation?.Cancel();searchCancellation?.Dispose();searchCancellation=null;artworkCancellation?.Cancel();artworkCancellation?.Dispose();artworkCancellation=null;candidatePreviewCancellation?.Cancel();candidatePreviewCancellation?.Dispose();candidatePreviewCancellation=null;CancelImportedPreviewWork();comparison.Dispose();}
     private void Update()
     {
+        if(editModel is not null){UpdateEditPage();return;}
         CandidatePage.Visibility=page==0?Visibility.Visible:Visibility.Collapsed;PreviewPage.Visibility=page==1?Visibility.Visible:Visibility.Collapsed;SavePage.Visibility=page==2?Visibility.Visible:Visibility.Collapsed;ReviewPage.Visibility=page==3?Visibility.Visible:Visibility.Collapsed;SummaryHeaderTitle.Visibility=page==1?Visibility.Visible:Visibility.Collapsed;BackButton.Visibility=page>0?Visibility.Visible:Visibility.Collapsed;NextButton.IsEnabled=page>0;if(page==2&&importedActivation is not null)UpdateImportedSavePathValidation();if(page==2)_=RefreshRememberedSetupAsync();NextButton.Content=page==3?(importedActivation is null?"Confirmar juego":"Actualizar ficha"):"Siguiente";StepText.Text=$"Paso {page+2} de 5 · "+(page==0?"Candidatos · Elige tus iconos y multimedia":page==1?"Ficha enriquecida":page==2?"Partidas":"Confirmación");if(page==3){ReviewText.Text=$"{(importedActivation is null?"Juego":"Ficha importada que se actualizará")}: {NameBox.Text.Trim()}\nPortada: {(string.IsNullOrWhiteSpace(coverPath)?"Pendiente":"Lista")}\nFondo: {(string.IsNullOrWhiteSpace(backgroundPath)?"Pendiente":"Listo")}\nDescripción: {(string.IsNullOrWhiteSpace(DescriptionBox.Text)?"Pendiente":"Lista")}\n{ReviewLaunchText(Installation)}\nPartidas: {(string.IsNullOrWhiteSpace(SavePathBox.Text)?"Se configurarán más adelante":SavePathBox.Text)}";ReviewNoticeText.Text=importedActivation is null?ReviewNoticeFor(Installation):"Al actualizar, SYNCORE conservará los datos locales actuales, preparará la copia importada y creará el enlace solo después de verificar destino y correspondencia.";}
         DeviceInspectionPanel.Visibility=deviceViewModel is not null&&page==3?Visibility.Visible:Visibility.Collapsed;
         if(deviceViewModel is not null)

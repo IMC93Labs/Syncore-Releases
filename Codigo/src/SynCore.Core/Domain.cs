@@ -174,6 +174,7 @@ public sealed class GameMetadata
     public string? PlatformsSourceUrl { get; init; }
     public string? LogoPath { get; init; }
     public string? IconPath { get; init; }
+    public bool IsAdditionalContent { get; init; }
     public DateTimeOffset UpdatedUtc { get; init; } = DateTimeOffset.UtcNow;
 }
 
@@ -271,13 +272,15 @@ public sealed class GameCandidate
     public string? ThumbnailPath { get; set; }
     public string? LogoPath { get; set; }
     public string? DescriptionLanguage { get; set; }
+    // Expansions and other add-ons share the words of the game they extend; they are labelled and listed after it.
+    public bool IsAdditionalContent { get; set; }
     public string? PreviewImagePath => CoverPath??ThumbnailPath;
     public CandidateDetailsLoadState DetailsLoadState { get; set; }
     public bool IsRemoteCandidate => !string.IsNullOrWhiteSpace(ProviderId)&&!string.IsNullOrWhiteSpace(ExternalId);
     public bool IsManualConfiguration { get; set; }
     public string DisplayName => IsManualConfiguration?"Configurar manualmente":SuggestedName;
     public string ProviderDisplay => ProviderId?.Contains("steam",StringComparison.OrdinalIgnoreCase)==true?"Steam":string.IsNullOrWhiteSpace(DetectionSource)?"Proveedor externo":DetectionSource.Replace(" público","",StringComparison.OrdinalIgnoreCase);
-    public string Provenance => IsNone?"Selección manual":DetectionSource.Equals("Nombre manual",StringComparison.OrdinalIgnoreCase)?"Nombre manual":string.IsNullOrWhiteSpace(ProviderId)?"Detectado localmente":$"{ProviderDisplay} · {MatchLevel}";
+    public string Provenance => IsNone?"Selección manual":DetectionSource.Equals("Nombre manual",StringComparison.OrdinalIgnoreCase)?"Nombre manual":string.IsNullOrWhiteSpace(ProviderId)?"Detectado localmente":$"{ProviderDisplay} · {(IsAdditionalContent?"Contenido adicional":MatchLevel)}";
     public string DescriptionPreview => IsRemoteCandidate&&DetailsLoadState is CandidateDetailsLoadState.NotStarted or CandidateDetailsLoadState.Loading?"Cargando información…":DetailsLoadState==CandidateDetailsLoadState.Failed?"No se pudo cargar la información.":string.IsNullOrWhiteSpace(Description)?"Sin descripción":Description;
     public string CoverAvailability => LoadingText??(DetailsLoadState==CandidateDetailsLoadState.Failed?"Conexión no disponible":string.IsNullOrWhiteSpace(CoverPath)&&string.IsNullOrWhiteSpace(ThumbnailPath)?"○ Sin portada":"● Portada");
     public string BackgroundAvailability => LoadingText??(DetailsLoadState==CandidateDetailsLoadState.Failed?"Conexión no disponible":string.IsNullOrWhiteSpace(BackgroundPath)?"○ Sin fondo":"● Fondo");

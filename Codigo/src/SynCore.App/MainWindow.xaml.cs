@@ -498,7 +498,24 @@ public partial class MainWindow : Window
     }
     private async void AddUri_Click(object sender,RoutedEventArgs e){if(string.IsNullOrWhiteSpace(ViewModel.ManualUri)){ThemedDialogWindow.Show("URI requerida","Introduce una URI o protocolo registrado.",owner:this);return;}await PreviewAndSaveAsync(await ViewModel.InspectManualAsync(ViewModel.ManualUri));}
     private async Task PreviewAndSaveAsync(GameCandidate candidate){if(candidate.Warnings.Any(value=>value.Contains("Windows",StringComparison.OrdinalIgnoreCase))){ThemedDialogWindow.Show("Destino bloqueado",string.Join("\n",candidate.Warnings),owner:this);return;}if((candidate.Confidence is CandidateConfidence.Low or CandidateConfidence.Ignored||candidate.Warnings.Count>0)&&!ThemedDialogWindow.Show("Revisión requerida",string.Join("\n",candidate.Warnings.Append("El destino no se ejecutará. ¿Continuar con la edición manual?")),true,this))return;var draft=ViewModel.CreateDraft(candidate);if(await ShowIntegratedEditorAsync(draft.Game,draft.Installation))await ViewModel.SaveGameAsync(draft.Game,draft.Installation);}
-    private async void EditGame_Click(object sender,RoutedEventArgs e){if(sender is not FrameworkElement{DataContext:LibraryGameItem item})return;var game=Clone(item.Game);var installation=item.Installation is null?new GameInstallation{GameId=game.Id,DeviceId=library.CurrentDeviceId}:Clone(item.Installation);if(await ShowIntegratedEditorAsync(game,installation))await ViewModel.SaveGameAsync(game,installation);}
+    private async void EditGame_Click(object sender,RoutedEventArgs e)
+    {
+        if(sender is not FrameworkElement{DataContext:LibraryGameItem item})return;
+        var game=Clone(item.Game);var installation=item.Installation is null?new GameInstallation{GameId=game.Id,DeviceId=library.CurrentDeviceId}:Clone(item.Installation);
+        AddGameWizardWindow editor;
+        try{editor=AddGameWizardWindow.ForEditing(game,installation,metadataProviders,windowTheme,paths!,multimediaRefresh,visualSelector,assets,launchTargets);}
+        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException)
+        {
+            logger.LogError(ex,"No se pudo preparar la edición del juego {GameId}.",game.Id);
+            ThemedDialogWindow.Show("No se puede editar ahora","No se pudo guardar una copia de las imágenes actuales, así que la ficha no se ha abierto. "+ex.Message,owner:this);return;
+        }
+        editor.Owner=this;
+        editor.ConfigureEditSaveFolder(SaveFolderChangeWorkflow.CurrentPath(ViewModel,game.Id),async()=>{var dialog=new OpenFolderDialog{Title="Cambiar carpeta de partidas",Multiselect=false};if(dialog.ShowDialog(editor)==true)await SaveFolderChangeWorkflow.ConfigureAsync(ViewModel,item,dialog.FolderName,editor,logger);return SaveFolderChangeWorkflow.CurrentPath(ViewModel,game.Id);});
+        if(editor.ShowDialog()!=true)await ViewModel.RestoreCardLogoAsync(item.Game);
+        else if(editor.LaunchChanged)await ViewModel.SaveGameAsync(game,installation);
+        else await ViewModel.SaveCardAsync(game);
+        ShowLibraryAndActivate();
+    }
     private async void ViewGame_Click(object sender,RoutedEventArgs e){if(sender is not FrameworkElement{DataContext:LibraryGameItem item})return;var session=item.ActiveSession??item.LastSession;var sessionText=session is null?"Sin sesiones registradas":$"{session.Status} · {MainViewModel.FormatDuration(session.Duration)} · {session.StartUtc.ToLocalTime():g}";if(ThemedDialogWindow.Show(item.Game.Name,$"{item.InstallationState}\n\nINSTALACIÓN\nTipo: {item.LaunchType}\nDestino: {item.Installation?.LaunchPath??item.Installation?.ShortcutPath??item.Installation?.ExecutablePath??"Sin destino local"}\nProceso principal: {item.Installation?.MainProcessName??item.Game.MainProcessName??"Sin configurar"}\n\nACTIVIDAD\nSesión actual/última: {sessionText}\n{item.PlayTimeText}\n\nCATEGORÍAS\n{item.CategoriesText}\n\nDESCRIPCIÓN\n{item.Game.ShortDescription??item.Game.Description??"Sin descripción."}",true,this,"Historial de partidas","Cerrar",gameDetails:true))await ViewModel.ShowProtectedSaveHistoryAsync(item,this);}
     private void EditCandidate_Click(object sender,RoutedEventArgs e){if(sender is not FrameworkElement{DataContext:GameCandidate candidate})return;var draft=ViewModel.CreateDraft(candidate);var editor=new GameEditorWindow(draft.Game,draft.Installation,assets,windowTheme,launchTargets,visualSelector,multimediaRefresh){Owner=this};if(editor.ShowDialog()!=true)return;candidate.SuggestedName=editor.Game.Name;candidate.LaunchPath=editor.Installation.LaunchPath;candidate.ResolvedExecutablePath=editor.Installation.ResolvedExecutablePath;candidate.ResolvedTarget=editor.Installation.ResolvedExecutablePath??editor.Game.LaunchUri;candidate.Arguments=editor.Game.Arguments;candidate.WorkingDirectory=editor.Game.WorkingDirectory;candidate.MainProcessName=editor.Game.MainProcessName;candidate.IconPath=editor.Game.IconPath;candidate.Warnings.Add("Candidato editado por el usuario.");ViewModel.RefreshCandidate(candidate);}
     private async void UpdateGameMultimedia_Click(object sender,RoutedEventArgs e)

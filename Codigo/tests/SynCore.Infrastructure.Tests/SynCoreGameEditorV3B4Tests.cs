@@ -32,6 +32,6 @@ public sealed class SynCoreGameEditorV3B4Tests
     {
         var root=Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"..","..","..","..","..","src","SynCore.App"));
         var addCode=File.ReadAllText(Path.Combine(root,"AddGameWizardWindow.xaml.cs"));var editorCode=File.ReadAllText(Path.Combine(root,"GameEditorWindow.xaml.cs"));
-        Assert.Contains("if(!committed)CleanupDraftMultimedia()",addCode);Assert.Contains("CancelPending();if(IntegratedCompleted",addCode);Assert.Contains("draftMultimedia.ApplyAsync",addCode);Assert.Contains("VisualCandidatePickerWindow",addCode);Assert.Contains("VisualCandidatePickerWindow",editorCode);Assert.Contains("GameMultimediaSelectionService.ApplyAsync",editorCode);
+        Assert.Contains("FinishDraftMultimedia()",addCode);Assert.Contains("if(mediaSnapshot is null){if(!committed)draftMultimedia?.Cleanup();return;}",File.ReadAllText(Path.Combine(root,"AddGameWizardWindow.Edit.cs")));Assert.Contains("CancelPending();if(IntegratedCompleted",addCode);Assert.Contains("draftMultimedia.ApplyAsync",addCode);Assert.Contains("VisualCandidatePickerWindow",addCode);Assert.Contains("VisualCandidatePickerWindow",editorCode);Assert.Contains("GameMultimediaSelectionService.ApplyAsync",editorCode);
     }
 }

@@ -34,6 +34,7 @@ public partial class AddGameWizardWindow
             ExistingAnalysis(draft,executableCandidate),providers,theme,appPaths,media,selector,assets)
     {
         deviceViewModel=viewModel;deviceItem=item;
+        ProtectExistingMedia(item.Game.Id);
         deviceExecutablePath=executablePath;
         Title="Configurar en este equipo";WizardHeaderTitle.Text=draft.Name;
         SearchBox.Text=draft.Name;SavePathBox.Text="";

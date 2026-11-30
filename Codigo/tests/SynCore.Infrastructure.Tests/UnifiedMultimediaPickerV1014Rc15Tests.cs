@@ -57,7 +57,7 @@ public sealed class UnifiedMultimediaPickerV1014Rc15Tests
     public void AddAndEditOpenTheSameFourTypeSelectorAndOnlyItOffersLocalUpload()
     {
         var root=FindCodigo();var picker=File.ReadAllText(Path.Combine(root,"src","SynCore.App","VisualCandidatePickerWindow.xaml"));var add=File.ReadAllText(Path.Combine(root,"src","SynCore.App","AddGameWizardWindow.xaml.cs"));var editor=File.ReadAllText(Path.Combine(root,"src","SynCore.App","GameEditorWindow.xaml.cs"));
-        Assert.Contains("Subir desde mi equipo",picker);Assert.Contains("Tag=\"Cover\"",picker);Assert.Contains("Tag=\"FullscreenBackground\"",picker);Assert.Contains("Tag=\"Logo\"",picker);Assert.Contains("Tag=\"Icon\"",picker);Assert.Contains("new VisualCandidatePickerWindow(Game",add);Assert.Contains("new VisualCandidatePickerWindow(model.Game",editor);Assert.Contains("CleanupDraft",add);Assert.DoesNotContain("case\"cover\"",editor,StringComparison.Ordinal);Assert.DoesNotContain("case\"background\"",editor,StringComparison.Ordinal);Assert.DoesNotContain("case\"logo\"",editor,StringComparison.Ordinal);
+        Assert.Contains("Subir desde mi equipo",picker);Assert.Contains("Tag=\"Cover\"",picker);Assert.Contains("Tag=\"FullscreenBackground\"",picker);Assert.Contains("Tag=\"Logo\"",picker);Assert.Contains("Tag=\"Icon\"",picker);Assert.Contains("new VisualCandidatePickerWindow(Game",add);Assert.Contains("new VisualCandidatePickerWindow(model.Game",editor);Assert.Contains("FinishDraftMultimedia",add);Assert.DoesNotContain("case\"cover\"",editor,StringComparison.Ordinal);Assert.DoesNotContain("case\"background\"",editor,StringComparison.Ordinal);Assert.DoesNotContain("case\"logo\"",editor,StringComparison.Ordinal);
     }
 
     [Fact]
