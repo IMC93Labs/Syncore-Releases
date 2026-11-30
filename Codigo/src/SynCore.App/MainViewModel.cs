@@ -118,7 +118,9 @@ public sealed class MainViewModel : INotifyPropertyChanged
     {
         var activeNames=gameValues.Where(value=>!value.IsRemovedFromLibrary).Select(value=>GameNameNormalizer.Normalize(value.Name)).ToHashSet(StringComparer.OrdinalIgnoreCase);var items=new List<KnownSavePathKnowledgeItem>();foreach(var game in gameValues.Where(value=>!value.IsRemovedFromLibrary||!activeNames.Contains(GameNameNormalizer.Normalize(value.Name)))){var remote=await remoteLibrary.GetRemoteGameAsync(game.Id);var localProfiles=profileValues.Where(value=>value.GameId==game.Id).Select(value=>new RemoteKnownSavePath{PortablePath=PortableSavePath.TryNormalize(value.OriginalPathTemplate)??"",Source=value.DetectionSource??"Local"}).ToArray();var confirmed=localProfiles.Select(value=>PortableSavePath.CanonicalPortable(value.PortablePath)).Where(value=>value is not null).ToHashSet(StringComparer.OrdinalIgnoreCase);var remotePaths=(remote?.KnownSavePaths??[]).Where(value=>!value.Source.Equals("1 Direcciones.txt",StringComparison.OrdinalIgnoreCase)||confirmed.Contains(PortableSavePath.CanonicalPortable(value.PortablePath)));var values=PortableSavePath.Deduplicate(remotePaths.Concat(localProfiles));var aliases=string.Join(" ",new[]{game.Name,game.SortName,game.LocalProductName,game.LocalFileDescription}.Where(value=>!string.IsNullOrWhiteSpace(value)));var displayIcon=ResolveKnownPathIcon(game);foreach(var value in values)items.Add(new(game.Id,game.Name,displayIcon,aliases,value.PortablePath,PortableSavePath.Expand(value.PortablePath),$"{game.TotalSessionCount} sesiones · {FormatDuration(game.TrackedPlayTime+game.ImportedPlayTime)} · {(remote?.SaveSets.Count??0)} historial(es)",!game.IsRemovedFromLibrary,game.ModifiedUtc));}Replace(KnownSavePathKnowledge,items.OrderBy(value=>value.GameName).ThenBy(value=>value.PortablePath));OnChanged(nameof(KnownSavePathGameCount));
     }
-    private string? ResolveKnownPathIcon(Game game)
+    // Most games have no icon; their cover is shown instead of the generic logo.
+    private string? ResolveKnownPathIcon(Game game){var icon=ResolveOwnIcon(game);return File.Exists(icon)?icon:game.CoverPath??icon;}
+    private string? ResolveOwnIcon(Game game)
     {
         if(game.UserEditedMetadataFields.Contains(nameof(Game.IconPath)))return game.IconPath;
         if(!string.IsNullOrWhiteSpace(game.MetadataProviderId)&&!string.IsNullOrWhiteSpace(game.MetadataExternalId))
@@ -219,6 +221,33 @@ public sealed class MainViewModel : INotifyPropertyChanged
         OnChanged(nameof(HasRemoteDeletePending));OnChanged(nameof(RemoteDeletePendingText));
     }
     private async Task LoadRemoteDeletePendingAsync()=>UpdateRemoteDeletePending(await games.GetAllAsync());
+    internal static readonly TimeSpan DriveCheckInterval=TimeSpan.FromMinutes(2);
+    private DateTimeOffset lastDriveCheckUtc;
+    private bool driveCheckRunning;
+    // Changes made on another PC arrive when the player comes back to the window. Nothing is downloaded during a game.
+    internal async Task<bool> CheckDriveForChangesAsync(DateTimeOffset now)
+    {
+        if(driveCheckRunning||!remoteLibrarySynchronized||!IsGoogleDriveConnected||PendingRemoteRecovery is not null
+            ||ActiveSession is not null||IsLaunchBusy||activeRecoveryGameId is not null||now-lastDriveCheckUtc<DriveCheckInterval)return false;
+        driveCheckRunning=true;lastDriveCheckUtc=now;
+        try
+        {
+            var before=await DriveSyncedStateAsync();
+            var result=await Task.Run(()=>remoteLibrary.SynchronizeAsync());
+            if(result.RequiresRecoveryConfirmation||before==await DriveSyncedStateAsync())return false;
+            await RefreshAsync();Status="Biblioteca actualizada desde Google Drive.";return true;
+        }
+        catch(Exception ex){Status="No se pudieron comprobar los cambios en Google Drive: "+ex.Message;return false;}
+        finally{driveCheckRunning=false;}
+    }
+    // What the player can see change. Artwork keeps its file name when replaced, so the file itself is compared too.
+    private async Task<string> DriveSyncedStateAsync()
+    {
+        // This comparison only decides whether to redraw; it must never make a synchronization fail.
+        if(games is null)return string.Empty;
+        static string FileState(string? path){if(string.IsNullOrWhiteSpace(path))return "";var file=new FileInfo(path);return file.Exists?$"{path}*{file.Length}*{file.LastWriteTimeUtc.Ticks}":path;}
+        return string.Join(Environment.NewLine,(await games.GetAllAsync()).OrderBy(game=>game.Id).Select(game=>string.Join("|",game.Id,game.Name,game.IsRemovedFromLibrary,game.TrackedPlayTime+game.ImportedPlayTime,game.LastPlayedUtc,FileState(game.IconPath),FileState(game.CoverPath),FileState(game.BackgroundPath))));
+    }
     private async Task SynchronizeLibraryStateInBackgroundAsync(Guid gameId,string completed)
     {
         try{await remoteLibrary.SynchronizeAsync();var current=await games.GetAsync(gameId);Status=current?.LibraryStateSyncPending==true?"Sincronización pendiente.":completed;}
@@ -482,7 +511,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private long googleDriveGeneration;
     public async Task<GoogleOAuthImportResult> ImportGoogleOAuthAsync(string path){var generation=googleDriveGeneration;var result=await googleDrive.ImportDesktopConfigurationAsync(path);if(generation==googleDriveGeneration)await RefreshGoogleDriveStatusAsync();return result;}
     public async Task<GoogleDriveAccountStatus> ConnectGoogleDriveAsync(){var generation=++googleDriveGeneration;var result=await googleDrive.ConnectAsync();if(generation!=googleDriveGeneration)return GoogleDriveStatus;GoogleDriveStatus=result;NotifyGoogleDrive();if(GoogleDriveStatus.State==GoogleDriveConnectionState.Connected){remoteLibrarySynchronized=false;await RecoverRemoteLibraryAsync();await cloudEngine.ProcessRemoteQueueAsync();await cloudEngine.BackfillManualRecoveryAsync();await cloudEngine.ProcessDeferredHistoryAuditsAsync();}await RefreshAsync();return GoogleDriveStatus;}
-    public async Task<RemoteCatalogResult?> RecoverRemoteLibraryAsync(){if(remoteLibrarySynchronized||!IsGoogleDriveConnected)return null;remoteLibrarySynchronized=true;try{var result=await remoteLibrary.SynchronizeAsync();PendingRemoteRecovery=result.Discovery is not null&&result.RequiresRecoveryConfirmation?result.Discovery:null;Status=result.Message;if(result.Imported>0||result.Catalog?.DeletedGames is {Count:>0})await RefreshAsync();return result;}catch{remoteLibrarySynchronized=false;throw;}}
+    public async Task<RemoteCatalogResult?> RecoverRemoteLibraryAsync(){if(remoteLibrarySynchronized||!IsGoogleDriveConnected)return null;remoteLibrarySynchronized=true;lastDriveCheckUtc=DateTimeOffset.UtcNow;try{var before=await DriveSyncedStateAsync();var result=await remoteLibrary.SynchronizeAsync();PendingRemoteRecovery=result.Discovery is not null&&result.RequiresRecoveryConfirmation?result.Discovery:null;Status=result.Message;if(result.Imported>0||result.Catalog?.DeletedGames is {Count:>0}||before!=await DriveSyncedStateAsync())await RefreshAsync();return result;}catch{remoteLibrarySynchronized=false;throw;}}
     public async Task<RemoteCatalogResult> ConfirmRemoteRecoveryAsync(){var pending=PendingRemoteRecovery??throw new InvalidOperationException("No hay una recuperación pendiente.");var result=await remoteLibrary.ConfirmRecoveryAsync(pending.OperationId);PendingRemoteRecovery=null;await RefreshAsync();return result;}
     public Task<RemoteLibraryDiscovery> ReviewRemoteDataAsync(CancellationToken ct=default)=>remoteLibrary.ReviewRemoteDataAsync(ct);
     public Task<ConfigureThisDeviceInspection> InspectConfigureThisDeviceAsync(Guid gameId,string? executablePath=null,string? savePath=null,CancellationToken ct=default)=>configureDevice.InspectAsync(gameId,executablePath,savePath,ct);

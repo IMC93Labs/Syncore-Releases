@@ -623,9 +623,11 @@ public sealed class RemoteLibraryService(
             await store.PublishAsync(local, ct);
             await MarkLifecyclePublishedAsync(local,ct);
             await CacheAsync(local, ct);
+            await PublishMissingProfilesAsync(ct);
             return new(true, "Biblioteca publicada por primera vez.", local, 0, local.Games.Count(value=>!value.IsRemovedFromLibrary));
         }
         var imported = await ImportAsync(remote, ct);
+        await PublishMissingProfilesAsync(ct);
         var merged = await BuildLocalCatalogAsync(Guid.NewGuid(), ct);
         FileRemoteLibraryCatalogStore.PreserveDeletions(merged,remote);
         var remotelyDeleted=(await games.GetAllAsync(ct)).Where(value=>value.RemoteContentDeletedUtc is not null||value.RemoteDeletePending).Select(value=>value.Id).ToHashSet();
@@ -726,15 +728,17 @@ public sealed class RemoteLibraryService(
         var imported = 0;
         foreach (var entry in catalog.Games)
         {
-            if (existing.TryGetValue(entry.GameId, out var current))
+            if (existing.ContainsKey(entry.GameId))
             {
+                // Read again: the card may have been edited while earlier cards were downloading.
+                if(await games.GetAsync(entry.GameId,ct) is not {} current)continue;
                 if(current.RemoteContentDeletedUtc is not null)continue;
                 if(current.RemoteDeletePending)continue;
                 var localUnattributed=await LocalUnattributedAsync(current,ct);await ImportPlaySessionsAsync(entry,ct);
                 ApplyLifecycle(current,entry,catalog.UpdatedUtc);
                 MergePortable(current, entry, false);
                 await ApplyUsageAsync(current,entry,localUnattributed,ct);
-                await RestoreGameProfileAsync(current,ct);
+                if(!await RestoreImportedProfileAsync(current,ct))continue;
                 await games.UpsertAsync(current, ct);
                 if(!entry.IsRemovedFromLibrary)await ImportRemoteSaveStateAsync(entry,ct);
                 continue;
@@ -744,7 +748,7 @@ public sealed class RemoteLibraryService(
             ApplyLifecycle(game,entry,catalog.UpdatedUtc);
             MergePortable(game, entry, true);
             await ApplyUsageAsync(game,entry,0,ct);
-            await RestoreGameProfileAsync(game,ct);
+            await RestoreImportedProfileAsync(game,ct);
             await games.UpsertAsync(game, ct);
             if(!entry.IsRemovedFromLibrary)await ImportRemoteSaveStateAsync(entry,ct);
             if(!entry.IsRemovedFromLibrary)imported++;
@@ -966,8 +970,54 @@ public sealed class RemoteLibraryService(
         var blocked=(await games.GetAllAsync(ct)).Where(value=>value.RemoteDeletePending||value.RemoteContentDeletedUtc is not null).Select(value=>value.Id).ToHashSet();
         foreach(var pending in Directory.EnumerateFiles(ProfilesPath,"pending-upload",SearchOption.AllDirectories))
         {
-            ct.ThrowIfCancellationRequested();var directory=Path.GetDirectoryName(pending)!;var metadata=Path.Combine(directory,"metadata.json");if(!File.Exists(metadata))continue;var profile=JsonSerializer.Deserialize<RemoteGameProfile>(await File.ReadAllBytesAsync(metadata,ct),JsonOptions);RemoteGameProfileFiles.Validate(profile,profile?.GameId??Guid.Empty);if(blocked.Contains(profile!.GameId))continue;await profiles.PublishProfileAsync(profile,directory,ct);File.Delete(pending);
+            ct.ThrowIfCancellationRequested();var directory=Path.GetDirectoryName(pending)!;var metadata=Path.Combine(directory,"metadata.json");if(!File.Exists(metadata))continue;
+            // The marker stays after a failure, so the card is retried on the next synchronization.
+            try{var profile=JsonSerializer.Deserialize<RemoteGameProfile>(await File.ReadAllBytesAsync(metadata,ct),JsonOptions);RemoteGameProfileFiles.Validate(profile,profile?.GameId??Guid.Empty);if(blocked.Contains(profile!.GameId))continue;await profiles.PublishProfileAsync(profile,directory,ct);File.Delete(pending);}
+            catch(Exception ex)when(IsProfileFailure(ex)){await ReportProfileFailureAsync(Path.GetFileName(directory),"Upload",ex,ct);}
         }
+    }
+
+    // Returns false when the player saved this card while it was downloading: their copy must stay as saved.
+    private async Task<bool> RestoreImportedProfileAsync(Game game,CancellationToken ct)
+    {
+        // A card still waiting to upload is newer than the Drive copy, which must not replace it.
+        var pending=Path.Combine(ProfilePath(game.Id),"pending-upload");
+        if(File.Exists(pending))return true;
+        try{await RestoreGameProfileAsync(game,ct);}
+        catch(Exception ex)when(IsProfileFailure(ex)){await ReportProfileFailureAsync(game.Id.ToString("N"),"Download",ex,ct);}
+        return !File.Exists(pending);
+    }
+
+    // Cards with artwork but no profile were never uploaded, so no other PC could receive their images.
+    // A profile that already exists in Drive is never replaced here.
+    private async Task PublishMissingProfilesAsync(CancellationToken ct)
+    {
+        if(store is not IRemoteGameProfileStore profiles)return;
+        static bool HasFile(string? path)=>!string.IsNullOrWhiteSpace(path)&&File.Exists(path);
+        var created=false;
+        foreach(var game in await games.GetAllAsync(ct))
+        {
+            if(game.IsRemovedFromLibrary||game.RemoteDeletePending||game.RemoteContentDeletedUtc is not null)continue;
+            if(!HasFile(game.IconPath)&&!HasFile(game.CoverPath)&&!HasFile(game.BackgroundPath))continue;
+            var directory=ProfilePath(game.Id);
+            if(File.Exists(Path.Combine(directory,"metadata.json")))continue;
+            try
+            {
+                if(await profiles.ReadProfileAsync(game.Id,directory,ct) is not null)continue;
+                await SaveGameProfileAsync(game,ct);created=true;
+            }
+            catch(Exception ex)when(IsProfileFailure(ex)){await ReportProfileFailureAsync(game.Id.ToString("N"),"Create",ex,ct);}
+        }
+        if(created)await FlushPendingProfilesAsync(ct);
+    }
+
+    private static bool IsProfileFailure(Exception ex)=>ex is IOException or InvalidDataException or JsonException or UnauthorizedAccessException or InvalidOperationException or GoogleDriveApiException;
+
+    private async Task ReportProfileFailureAsync(string gameId,string operation,Exception ex,CancellationToken ct)
+    {
+        if(audit is null)return;
+        try{await audit.AppendAsync(new AuditEntry{EventType="GameProfileSync",Operation=operation,Result="Deferred",Message=$"Ficha {gameId}: {ex.GetType().Name}. {ex.Message}"},ct);}
+        catch(Exception failure)when(failure is not OperationCanceledException){System.Diagnostics.Debug.WriteLine($"Audit unavailable: {failure.Message}");}
     }
 
     private string ProfilePath(Guid gameId)=>Path.Combine(ProfilesPath,gameId.ToString("N"));

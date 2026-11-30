@@ -42,7 +42,9 @@ public sealed class GameMultimediaRefreshService(
         var beforeAssets=AssetFingerprint(game);var beforeRanking=RankingFingerprint(selector.GetRankings(game.Id));
         var steamTask=steamMetadata is null?TryLoadSteamAsync(game,ct):Task.FromResult<GameMetadata?>(steamMetadata);var steamGridDbTask=TryConfiguredAsync(steamGridDb.IsConfiguredAsync,token=>steamGridDb.DiscoverAsync(SteamId(game),game.Name,token),ct);var theGamesDbTask=TryConfiguredAsync(theGamesDb.IsConfiguredAsync,token=>theGamesDb.DiscoverAsync(game.Name,token),ct);
         await Task.WhenAll(steamTask,steamGridDbTask,theGamesDbTask);
-        var steam=await steamTask;var grid=await steamGridDbTask;var gamesDb=await theGamesDbTask;LogBackgroundDiagnostics(steam,grid,gamesDb);
+        var steam=await steamTask;
+        if(steamMetadata is null)RememberStoreIdentity(game,steam);
+        var grid=await steamGridDbTask;var gamesDb=await theGamesDbTask;LogBackgroundDiagnostics(steam,grid,gamesDb);
         if(steam is null&&grid is null&&gamesDb is null)
         {
             var existing=selector.GetRankings(game.Id);return new(false,false,Count(existing),existing);
@@ -79,6 +81,13 @@ public sealed class GameMultimediaRefreshService(
         }
         catch(OperationCanceledException) when(ct.IsCancellationRequested){throw;}
         catch(Exception ex) when(IsRecoverableProviderFailure(ex)){return null;}
+    }
+
+    // A game found by its exact title keeps that identity, so another PC or a later install recognises it.
+    private static void RememberStoreIdentity(Game game,GameMetadata? found)
+    {
+        if(!string.IsNullOrWhiteSpace(game.MetadataExternalId)||string.IsNullOrWhiteSpace(found?.ProviderId)||string.IsNullOrWhiteSpace(found.ExternalId))return;
+        game.MetadataProviderId=found.ProviderId;game.MetadataExternalId=found.ExternalId;
     }
 
     private static async Task<T?> TryOptionalAsync<T>(Func<CancellationToken,Task<T?>> action,CancellationToken ct) where T:class

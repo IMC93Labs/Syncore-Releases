@@ -65,6 +65,16 @@ public sealed class GameMultimediaRefreshV1014Rc11Tests
         Assert.Contains("Content=\"Actualizar multimedia\"",view);Assert.Contains("multimediaRefresh.RefreshAsync(model.Game,ct:token)",editor);Assert.DoesNotContain("Add(\"Actualizar multimedia\",UpdateGameMultimedia_Click)",main);Assert.Contains("Buscando nuevas imágenes…",editor);
     }
 
+    [Fact]
+    public async Task AGameFoundByItsExactTitleKeepsThatStoreIdentity()
+    {
+        using var root=new TemporaryDirectory();var paths=Paths(root.Path);var hero=Image(root.Path,"hero.png",1920,620);
+        var provider=new SteamProvider(new GameMetadata{ProviderId="steam-public",ExternalId="436780",BackgroundPath=hero,BackgroundSourceUrl="https://cdn.example/library_hero.jpg"}){Results=[new GameCandidate{SuggestedName="Tavern Keeper",ProviderId="steam-public",ExternalId="436780"}]};
+        var game=new Game{Name="Tavern Keeper"};
+        await Service(paths,new AutomaticVisualSelectionCatalog(paths),provider).RefreshAsync(game);
+        Assert.Equal("steam-public",game.MetadataProviderId);Assert.Equal("436780",game.MetadataExternalId);
+    }
+
     private static GameMultimediaRefreshService Service(AppPaths paths,AutomaticVisualSelectionCatalog catalog,IGameMetadataProvider provider)=>new([provider],new EmptySteamGridDb(),new EmptyTheGamesDb(),Selector(paths,catalog));
     private static UnifiedVisualAssetSelector Selector(AppPaths paths,AutomaticVisualSelectionCatalog catalog)=>new(new HttpClient(),paths,catalog,NullLogger<UnifiedVisualAssetSelector>.Instance);
     private static string Image(string root,string name,int width,int height){var path=Path.Combine(root,name);using var bitmap=new Bitmap(width,height,PixelFormat.Format32bppArgb);using(var graphics=Graphics.FromImage(bitmap))graphics.Clear(Color.DarkBlue);bitmap.Save(path,ImageFormat.Png);return path;}
@@ -73,8 +83,8 @@ public sealed class GameMultimediaRefreshV1014Rc11Tests
 
     private sealed class SteamProvider(GameMetadata metadata):IRefreshableGameMetadataProvider
     {
-        public string ProviderId=>"steam-public";public int RefreshCalls{get;private set;}
-        public Task<IReadOnlyList<GameCandidate>> SearchAsync(string query,CancellationToken ct=default)=>Task.FromResult<IReadOnlyList<GameCandidate>>([]);
+        public IReadOnlyList<GameCandidate> Results{get;init;}=[];public string ProviderId=>"steam-public";public int RefreshCalls{get;private set;}
+        public Task<IReadOnlyList<GameCandidate>> SearchAsync(string query,CancellationToken ct=default)=>Task.FromResult(Results);
         public Task<GameMetadata?> GetDetailsAsync(string externalId,CancellationToken ct=default)=>Task.FromResult<GameMetadata?>(metadata);
         public Task<GameMetadata?> RefreshDetailsAsync(string externalId,IProgress<MetadataLookupProgress>? progress=null,CancellationToken ct=default){RefreshCalls++;return Task.FromResult<GameMetadata?>(metadata);}
     }

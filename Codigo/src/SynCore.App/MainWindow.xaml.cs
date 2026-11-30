@@ -327,8 +327,15 @@ public partial class MainWindow : Window
         }
     }
     protected override void OnClosed(EventArgs e){StopDesktopLaunchPresentation();nativeWindowSource?.RemoveHook(NativeWindowProc);nativeWindowSource=null;CancelStartupVibration();controllerMonitor?.Dispose();base.OnClosed(e);}
+    private async void CheckDriveOnActivation(object? sender,EventArgs e)
+    {
+        // An open editor or dialog is left alone; the next activation checks again.
+        if(App.IsRepairSimulation||integratedEditor is not null||!IsVisible||OwnedWindows.Count>0)return;
+        await ViewModel.CheckDriveForChangesAsync(DateTimeOffset.UtcNow);
+    }
     private async void Window_Loaded(object sender,RoutedEventArgs e)
     {
+        Activated-=CheckDriveOnActivation;Activated+=CheckDriveOnActivation;
         RefreshPcStorage();
         var updateCheck=ViewModel.CheckForUpdatesAtStartupAsync();
         _=ObserveStartupUpdateCheckAsync(updateCheck);
