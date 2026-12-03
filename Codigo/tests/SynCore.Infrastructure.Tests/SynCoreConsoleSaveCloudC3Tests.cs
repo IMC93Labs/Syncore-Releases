@@ -35,7 +35,7 @@ public sealed class SynCoreConsoleSaveCloudC3Tests
 
     [Fact] public void SaveSummarySeparatesOfflineVerificationProblemsAndAvailableCopies()
     {
-        var game=new LibraryGameItem(new Game{Name="Un título de juego muy largo que debe seguir siendo legible desde el sofá"},null);
+        var game=new LibraryGameItem(new Game{Name="Un título de juego muy largo que debe seguir siendo legible desde el sofá"},new GameInstallation{IsInstalled=true});
         var noSave=new ConsoleSaveCloudItem(game,null,null,null,false);
         Assert.True(noSave.IsProblem);Assert.Contains("sin configurar",noSave.StateText);Assert.Contains("Sin conexión",noSave.CloudText);
         var set=new GameSaveSet{CurrentPackageId="current"};var package=new SavePackageRecord{PackageId="current",Verified=true,CreatedUtc=new DateTimeOffset(2026,9,20,12,0,0,TimeSpan.Zero)};
@@ -50,6 +50,28 @@ public sealed class SynCoreConsoleSaveCloudC3Tests
         Assert.Equal(1,navigation.Index);navigation.Move(ConsoleAction.Right,2,3,tertiaryCount:2);
         Assert.Equal(ConsoleNavigationSurface.CopiesDetails,navigation.Surface);navigation.Move(ConsoleAction.Left,2,3,tertiaryCount:2);
         Assert.Equal(ConsoleNavigationSurface.CopiesList,navigation.Surface);Assert.Equal(1,navigation.Index);
+    }
+
+    [Fact] public void AGameThatIsNotInstalledHereIsNotAProblemUnlessSomethingCouldBeLost()
+    {
+        var game=new LibraryGameItem(new Game{Name="Sin instalar"},null);
+        var untouched=new ConsoleSaveCloudItem(game,null,null,null,true);
+        var withoutCopy=new ConsoleSaveCloudItem(game,Status("Pendiente"),new GameSaveSet{CurrentPackageId="current",State=CloudEngineState.NeedsAttention},null,true);
+        foreach(var item in new[]{untouched,withoutCopy})
+        {
+            Assert.False(item.IsProblem);Assert.Equal("No instalado en este equipo",item.StateText);Assert.Contains("No hay nada que corregir",item.ImpactText);
+        }
+        // The same card is a problem once the game is installed.
+        Assert.True((untouched with{InstalledHere=true}).IsProblem);
+        Assert.True(new ConsoleSaveCloudItem(game,Status("Conflicto de partidas"),null,null,true).IsProblem);
+        var local=Path.GetTempFileName();
+        try
+        {
+            var set=new GameSaveSet{CurrentPackageId="current",State=CloudEngineState.PackagePending};var package=new SavePackageRecord{PackageId="current",Verified=true,LocalPath=local};
+            var unsent=new ConsoleSaveCloudItem(game,Status("Pendiente"),set,package,true);
+            Assert.True(unsent.IsProblem);Assert.NotEqual("No instalado en este equipo",unsent.StateText);
+        }
+        finally{File.Delete(local);}
     }
 
     [Fact] public void CopiesCloudAndEmptyStateRenderOnStaWithSyntheticStatusOnly()=>OnSta(() =>
@@ -126,7 +148,7 @@ public sealed class SynCoreConsoleSaveCloudC3Tests
 
         private sealed class CopiesFixture(GameCloudStatus[] statuses,bool problems=false,bool technical=false):System.ComponentModel.INotifyPropertyChanged
     {
-        private readonly ConsoleSaveCloudItem[] items=statuses.Select(value=>new ConsoleSaveCloudItem(new LibraryGameItem(new Game{Name=value.GameName},null),value,null,null,true)).ToArray();
+        private readonly ConsoleSaveCloudItem[] items=statuses.Select(value=>new ConsoleSaveCloudItem(new LibraryGameItem(new Game{Name=value.GameName},new GameInstallation{IsInstalled=true}),value,null,null,true)).ToArray();
         public ConsoleSaveCloudItem[] VisibleSaveCloudItems=>items.Where(value=>!problems||value.IsProblem).ToArray();
         private ConsoleSaveCloudItem? selectedSaveCloudItem;
         public ConsoleSaveCloudItem? SelectedSaveCloudItem{get=>selectedSaveCloudItem;set{selectedSaveCloudItem=value;PropertyChanged?.Invoke(this,new(nameof(SelectedSaveCloudItem)));PropertyChanged?.Invoke(this,new(nameof(HasSelectedSaveCloudItem)));}}

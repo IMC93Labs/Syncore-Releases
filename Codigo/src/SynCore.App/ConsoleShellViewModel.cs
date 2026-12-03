@@ -214,7 +214,10 @@ public sealed class ConsoleShellViewModel : INotifyPropertyChanged,IDisposable
         var revision=Interlocked.Increment(ref networkRevision);
         _=Task.Run(ConsoleNetworkStatus.Read).ContinueWith(task=>Application.Current?.Dispatcher.BeginInvoke(()=>{if(revision==networkRevision&&task.IsCompletedSuccessfully)NetworkStatus=task.Result;}));
     }
-    private ConsoleSyncStatusPresentation SyncStatus=>ConsoleSyncStatusPresentation.Create(source.Transfers.Current,source.CloudGames,source.IsGoogleDriveConnected,source.IsSyncBusy||isCheckingPartidas,source.IsUpdateBusy,source.UpdateStatus);
+    // The header does not count games known not to be installed here, except for conflicts, which need a decision.
+    private bool ConcernsThisPc(GameCloudStatus status)=>status.Overall.Contains("Conflicto",StringComparison.OrdinalIgnoreCase)
+        ||source.LibraryGames.FirstOrDefault(value=>value.Game.Id==status.GameId) is not {IsInstalled:false};
+    private ConsoleSyncStatusPresentation SyncStatus=>ConsoleSyncStatusPresentation.Create(source.Transfers.Current,source.CloudGames.Where(ConcernsThisPc),source.IsGoogleDriveConnected,source.IsSyncBusy||isCheckingPartidas,source.IsUpdateBusy,source.UpdateStatus);
     public string CloudStatus=>SyncStatus.Text;
     public bool IsCloudInteractive=>SyncStatus.Tone!=ConsoleSyncStatusTone.Success;
     private FocusedConsoleElement CloudFocusTarget=>IsCloudInteractive?FocusedConsoleElement.TopCloud:FocusedConsoleElement.TopControllers;
@@ -537,12 +540,12 @@ public sealed class ConsoleShellViewModel : INotifyPropertyChanged,IDisposable
         try
         {
             var evidence=await source.GetConsoleCloudEvidenceAsync();
-            var status=source.CloudGames.ToDictionary(value=>value.GameId);
+            var status=source.CloudGames.ToDictionary(value=>value.GameId);var installedHere=await source.GetGamesInstalledHereAsync();
             var games=source.Games.Count>0?source.Games.Select(game=>source.LibraryGames.FirstOrDefault(value=>value.Game.Id==game.Id)??new LibraryGameItem(game,null)):source.LibraryGames.AsEnumerable();
             var items=games.Select(game=>
             {
                 evidence.TryGetValue(game.Game.Id,out var found);
-                return new ConsoleSaveCloudItem(game,status.GetValueOrDefault(game.Game.Id),found.Set,found.Package,source.IsGoogleDriveConnected);
+                return new ConsoleSaveCloudItem(game,status.GetValueOrDefault(game.Game.Id),found.Set,found.Package,source.IsGoogleDriveConnected){InstalledHere=installedHere.Contains(game.Game.Id)};
             }).ToArray();
             if(revision!=saveCloudRevision)return;
             SaveCloudItems.Clear();foreach(var item in items)SaveCloudItems.Add(item);
@@ -1000,15 +1003,23 @@ internal enum ConsoleCopiesFilter { Copies,Errors }
 public sealed record ConsoleSaveCloudItem(LibraryGameItem Game,GameCloudStatus? Status,GameSaveSet? SaveSet,SavePackageRecord? Package,bool Online)
 {
     public bool HasLocalCopy=>Package is {Verified:true}&&SaveSet?.CurrentPackageId==Package.PackageId&&File.Exists(Package.LocalPath);
-    public bool IsProblem=>Status?.Overall!="Todo sincronizado"||SaveSet?.CurrentPackageId is not null&&!HasLocalCopy;
-    public string StateText=>SaveSet?.CurrentPackageId is not null&&!HasLocalCopy?"Copia local no disponible":!Online&&Status?.Overall=="Todo sincronizado"?"Sin conexión · estado remoto sin comprobar":Status?.Overall??"Partida sin configurar";
+    /// <summary>Whether the game is installed on this PC.</summary>
+    public bool InstalledHere{get;init;}=Game.IsInstalled;
+    private bool HasConflict=>SaveSet?.State==CloudEngineState.Conflict||Status?.Overall.Contains("Conflicto",StringComparison.OrdinalIgnoreCase)==true;
+    // Progress that only exists on this PC and has not reached the cloud yet.
+    private bool HasUnsentProgress=>HasLocalCopy&&Status?.Overall!="Todo sincronizado"&&SaveSet?.State is CloudEngineState.ProtectedLocally or CloudEngineState.PackagePending
+        or CloudEngineState.Uploading or CloudEngineState.VerifyingRemote or CloudEngineState.Publishing or CloudEngineState.OfflinePending or CloudEngineState.InterruptedSession;
+    // A game that is not installed here needs nothing, unless something could be lost or needs a decision.
+    public bool IsDormant=>!InstalledHere&&!HasConflict&&!HasUnsentProgress;
+    public bool IsProblem=>!IsDormant&&(Status?.Overall!="Todo sincronizado"||SaveSet?.CurrentPackageId is not null&&!HasLocalCopy);
+    public string StateText=>IsDormant?"No instalado en este equipo":SaveSet?.CurrentPackageId is not null&&!HasLocalCopy?"Copia local no disponible":!Online&&Status?.Overall=="Todo sincronizado"?"Sin conexión · estado remoto sin comprobar":Status?.Overall??"Partida sin configurar";
     public string LocalText=>Status?.LocalProtection??"Sin protección local configurada";
     public string CloudText=>!Online?"Sin conexión · la nube no se ha comprobado ahora":Status is null?"Sin sincronización configurada":"Estado registrado: "+Status.Cloud;
     public string CopiesText=>HasLocalCopy?"1 copia local registrada":"Sin copia local disponible";
     public string CopyDateText=>HasLocalCopy?$"Copia creada: {Package!.CreatedUtc.ToLocalTime():g}":"Fecha de copia no disponible";
-    public string ProblemText=>SaveSet?.CurrentPackageId is not null&&!HasLocalCopy?"La copia local registrada no está disponible.":Status?.Overall??"Este juego todavía no tiene una partida configurada en SYNCORE.";
-    public string ImpactText=>Status?.CanLinkInstallation==true?"No se puede iniciar desde este equipo hasta localizar el juego.":Status?.Overall.Contains("Conflicto",StringComparison.OrdinalIgnoreCase)==true?"Hay versiones distintas; ninguna se sustituirá automáticamente.":SaveSet?.CurrentPackageId is not null&&!HasLocalCopy?"No hay una copia local verificada para recuperar sin conexión. La partida activa no se modifica.":Status?.LocalProtection.Contains("revisión",StringComparison.OrdinalIgnoreCase)==true?"La protección local requiere revisión antes de confiar en esta partida.":"La copia en la nube no está confirmada para este juego.";
-    public string HelpText=>Status?.CanLinkInstallation==true?"Abre el juego para localizar su instalación.":Status?.CanReviewMigration==true?"Revisa la migración desde Partidas en el modo escritorio.":"Usa Reparar partidas para revisar y recuperar lo que sea seguro; si hay versiones diferentes, podrás elegir sin perder las alternativas.";
+    public string ProblemText=>IsDormant?"Este juego no está instalado en este equipo.":SaveSet?.CurrentPackageId is not null&&!HasLocalCopy?"La copia local registrada no está disponible.":Status?.Overall??"Este juego todavía no tiene una partida configurada en SYNCORE.";
+    public string ImpactText=>IsDormant?"No hay nada que corregir. Las copias guardadas no se modifican.":Status?.CanLinkInstallation==true?"No se puede iniciar desde este equipo hasta localizar el juego.":Status?.Overall.Contains("Conflicto",StringComparison.OrdinalIgnoreCase)==true?"Hay versiones distintas; ninguna se sustituirá automáticamente.":SaveSet?.CurrentPackageId is not null&&!HasLocalCopy?"No hay una copia local verificada para recuperar sin conexión. La partida activa no se modifica.":Status?.LocalProtection.Contains("revisión",StringComparison.OrdinalIgnoreCase)==true?"La protección local requiere revisión antes de confiar en esta partida.":"La copia en la nube no está confirmada para este juego.";
+    public string HelpText=>IsDormant?"Cuando quieras jugar aquí, instálalo y configúralo en este equipo.":Status?.CanLinkInstallation==true?"Abre el juego para localizar su instalación.":Status?.CanReviewMigration==true?"Revisa la migración desde Partidas en el modo escritorio.":"Usa Reparar partidas para revisar y recuperar lo que sea seguro; si hay versiones diferentes, podrás elegir sin perder las alternativas.";
     public string TechnicalDetails=>$"Juego: {Game.Game.Id:D}\nEstado local: {SaveSet?.State.ToString()??"Sin SaveSet"}\nPaquete: {SaveSet?.CurrentPackageId??"Ninguno"}\nProtocolo: {Status?.RemoteProtocol.ToString()??"Desconocido"}";
 }
 internal enum ConsoleSyncStatusTone { Success,Active,Warning,Error }

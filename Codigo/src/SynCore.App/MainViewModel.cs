@@ -71,6 +71,10 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public string DataProfilePath=>paths?.Root??"Validación de arranque";public string DataProfileType=>paths?.ProfileType??"Perfil de validación";public string DataDatabasePath=>paths?.DatabasePath??"";public string DataLogsPath=>paths?.LogsDirectory??"";public string DataMachineId=>paths?.CurrentDeviceId.ToString("D")??"";
     internal IGoogleDriveAccountService GoogleDriveAccountService=>googleDrive;
     internal IRemoteLibraryService RemoteLibraryService=>remoteLibrary;
+    // Asked to the repository: the library list may be filtered and would hide installed games.
+    internal async Task<IReadOnlySet<Guid>> GetGamesInstalledHereAsync()=>installations is null
+        ?LibraryGames.Where(value=>value.IsInstalled).Select(value=>value.Game.Id).ToHashSet()
+        :(await installations.GetAllAsync()).Where(value=>value.DeviceId==library.CurrentDeviceId&&value.IsInstalled).Select(value=>value.GameId).ToHashSet();
     internal async Task<IReadOnlyDictionary<Guid,(GameSaveSet Set,SavePackageRecord? Package)>> GetConsoleCloudEvidenceAsync()
     {
         var sets=(await cloudState.GetSaveSetsAsync()).Where(value=>value.DeviceId==library.CurrentDeviceId).GroupBy(value=>value.GameId).Select(value=>value.OrderByDescending(set=>set.UpdatedUtc).First()).ToArray();
