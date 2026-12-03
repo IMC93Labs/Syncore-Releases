@@ -167,6 +167,19 @@ class InstallerInfrastructureTests(unittest.TestCase):
         self.assertNotIn('Codigo/artifacts/releases', source)
         self.assertNotIn('BrokerSourceCommit', config)
         self.assertRegex(config['HidMaestroSdkSha256'], r'^[0-9A-F]{64}$')
+        self.assertRegex(config['GameInputRedistSha256'], r'^[0-9A-F]{64}$')
+        self.assertIn('Dependencies\GameInputRedist.msi', ISS_TEXT)
+        self.assertIn('ProvisionGameInput;', ISS_TEXT)
+
+        # Redistributing GameInput requires end users to accept terms that include Microsoft's.
+        original = (ROOT / 'Codigo/assets/Licenses/GameInput-LICENSE.txt').read_bytes().decode('cp1252')
+        for language in ('en', 'es'):
+            self.assertIn(f'InstallerTerms-{language}.txt', ISS_TEXT)
+            terms = (ROOT / f'Codigo/assets/Licenses/InstallerTerms-{language}.txt').read_text(encoding='utf-8-sig')
+            self.assertIn(chr(10).join(original.strip().splitlines()), chr(10).join(terms.splitlines()))
+        helper = (ROOT / 'Codigo/src/SynCore.ControllerVirtualization/ControllerForwarding.cs').read_text(encoding='utf-8-sig')
+        loaded = helper.split('RedistPath=@"C:\\Program Files')[1].split('"')[0]
+        self.assertIn("FileExists(ExpandConstant('{commonpf64}" + loaded + "'))", ISS_TEXT)
         self.assertIn('portable.verify_versions(payload, version, head, head)', source)
 
     def test_controller_projects_require_explicit_hidmaestro_sdk(self):

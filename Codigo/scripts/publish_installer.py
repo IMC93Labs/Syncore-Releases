@@ -182,7 +182,7 @@ def build_controller_payload(root, payload, version, commit, controller_dotnet, 
     return package
 
 
-def publish(root, expected_commit, dotnet="dotnet", controller_dotnet=None, hidmaestro_sdk=None, iscc=None, hidhide_setup=None):
+def publish(root, expected_commit, dotnet="dotnet", controller_dotnet=None, hidmaestro_sdk=None, iscc=None, hidhide_setup=None, gameinput_setup=None):
     config = json.loads((root / CONFIG).read_bytes())
     if config["AppId"] != APP_ID:
         raise ValueError("Installer AppId changed")
@@ -196,6 +196,9 @@ def publish(root, expected_commit, dotnet="dotnet", controller_dotnet=None, hidm
     hidhide_setup = Path(hidhide_setup).resolve() if hidhide_setup else None
     if not hidhide_setup or not hidhide_setup.is_file() or sha256(hidhide_setup) != config["HidHideSetupSha256"]:
         raise ValueError("Official HidHide setup does not match the pinned external component")
+    gameinput_setup = Path(gameinput_setup).resolve() if gameinput_setup else None
+    if not gameinput_setup or not gameinput_setup.is_file() or sha256(gameinput_setup) != config["GameInputRedistSha256"]:
+        raise ValueError("Official GameInput redistributable does not match the pinned external component")
     artifact_dir = root / "Codigo/artifacts/installer" / ("v" + version)
     final_dir = root / "Versiones" / ("v" + version + "-final")
     if artifact_dir.exists() or final_dir.exists():
@@ -220,9 +223,12 @@ def publish(root, expected_commit, dotnet="dotnet", controller_dotnet=None, hidm
     licenses.mkdir()
     shutil.copy2(root / "Codigo/assets/Licenses/HIDMaestro-LICENSE.txt", licenses / "HIDMaestro-LICENSE.txt")
     shutil.copy2(root / "Codigo/assets/Licenses/HidHide-LICENSE.txt", licenses / "HidHide-LICENSE.txt")
+    for name in ("GameInput-LICENSE.txt", "GameInput-NOTICE.txt"):
+        shutil.copy2(root / "Codigo/assets/Licenses" / name, licenses / name)
     dependencies = payload / "Dependencies"
     dependencies.mkdir()
     shutil.copy2(hidhide_setup, dependencies / "HidHide_1.5.230_x64.exe")
+    shutil.copy2(gameinput_setup, dependencies / "GameInputRedist.msi")
     cpu_vendor = root / "Codigo/tools/CpuTelemetry"
     shutil.copy2(cpu_vendor / "PawnIO_setup.exe", dependencies / "PawnIO_setup.exe")
     for name in ("LICENSE-LibreHardwareMonitor.txt", "THIRD-PARTY-NOTICES.txt", "LICENSE-PawnIO.txt", "CPU-DEPENDENCIES.md"):
@@ -263,6 +269,7 @@ if __name__ == "__main__":
     parser.add_argument("--hidmaestro-sdk", required=True)
     parser.add_argument("--iscc")
     parser.add_argument("--hidhide-setup", required=True)
+    parser.add_argument("--gameinput-setup", required=True)
     args = parser.parse_args()
     publish(Path(__file__).resolve().parents[2], args.source_commit, args.dotnet,
-            args.controller_dotnet, args.hidmaestro_sdk, args.iscc, args.hidhide_setup)
+            args.controller_dotnet, args.hidmaestro_sdk, args.iscc, args.hidhide_setup, args.gameinput_setup)

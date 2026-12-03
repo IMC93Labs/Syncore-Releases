@@ -55,8 +55,8 @@ CloseApplications=yes
 RestartApplications=no
 
 [Languages]
-Name: "en"; MessagesFile: "compiler:Default.isl"
-Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
+Name: "en"; MessagesFile: "compiler:Default.isl"; LicenseFile: "..\assets\Licenses\InstallerTerms-en.txt"
+Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"; LicenseFile: "..\assets\Licenses\InstallerTerms-es.txt"
 
 [Messages]
 en.FinishedLabel=SYNCORE has been installed successfully.%n%nClick Finish to close this installer. Then open SYNCORE from its shortcut in the Windows Start menu.
@@ -75,6 +75,8 @@ en.ControllerGroup=Optional features:
 es.ControllerGroup=Funciones opcionales:
 en.HidHideFailed=The official HidHide installer could not be started.
 es.HidHideFailed=No se pudo iniciar el instalador oficial de HidHide.
+en.GameInputFailed=Microsoft GameInput could not be installed (code %1). The Xbox button will not work until it is installed. See the installer log: %2
+es.GameInputFailed=No se pudo instalar Microsoft GameInput (código %1). El botón Xbox no funcionará hasta instalarlo. Consulta el registro del instalador: %2
 en.HidHideExit=HidHide could not be installed (exit code %1). See the installer log: %2
 es.HidHideExit=HidHide no se instaló correctamente (código %1). Consulta el registro del instalador: %2
 en.HidHideUnverified=HidHide reported success, but its installation could not be verified. See the installer log: %1
@@ -148,6 +150,7 @@ var
   HidHideOptionalMissing: Boolean;
   HidHideRestartRequired: Boolean;
   CpuRestartRequired: Boolean;
+  GameInputRestartRequired: Boolean;
   HidHideInstallerFailed: Boolean;
   HidHideFailureCode: Integer;
   HidHideInstallLog: String;
@@ -168,7 +171,8 @@ end;
 
 function ShouldLaunchSynCore: Boolean;
 begin
-  Result := not HasCommandLineParameter('/NOLAUNCH') and not HidHideRestartRequired and not CpuRestartRequired;
+  Result := not HasCommandLineParameter('/NOLAUNCH') and not HidHideRestartRequired and not CpuRestartRequired and
+    not GameInputRestartRequired;
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
@@ -232,6 +236,34 @@ begin
       end;
     end;
   end;
+end;
+
+function GameInputIsInstalled: Boolean;
+begin
+  Result := FileExists(ExpandConstant('{commonpf64}\Microsoft GameInput\x64\GameInputRedist.dll'));
+end;
+
+{ SYNCORE reads the Xbox button through the GameInput redistributable, which Windows does not always include. }
+procedure ProvisionGameInput;
+var
+  InstallLog: String;
+  ResultCode: Integer;
+begin
+  if GameInputIsInstalled then Exit;
+  InstallLog := ExpandConstant('{app}\InstallerLogs\GameInput-msi.log');
+  ForceDirectories(ExtractFileDir(InstallLog));
+  ResultCode := -1;
+  if Exec(ExpandConstant('{sys}\msiexec.exe'),
+    '/i "' + ExpandConstant('{app}\Dependencies\GameInputRedist.msi') + '" /qn /norestart /L*V "' + InstallLog + '"',
+    ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, ResultCode) then begin
+    if (ResultCode = 3010) or (ResultCode = 1641) then begin
+      GameInputRestartRequired := True;
+      Exit;
+    end;
+  end;
+  Log('GameInput installer exit code: ' + IntToStr(ResultCode) + '; log: ' + InstallLog);
+  if (ResultCode <> 0) or not GameInputIsInstalled then
+    SuppressibleMsgBox(FmtMessage(CustomMessage('GameInputFailed'), [IntToStr(ResultCode), InstallLog]), mbError, MB_OK, IDOK);
 end;
 
 procedure ProvisionInstalledComponents;
@@ -335,6 +367,7 @@ procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssPostInstall then
   begin
+    ProvisionGameInput;
     ProvisionInstalledComponents;
     ProvisionCpuTemperature;
     ProvisionOwnTelemetry;
@@ -353,7 +386,7 @@ end;
 
 function NeedRestart: Boolean;
 begin
-  Result := HidHideRestartRequired or CpuRestartRequired;
+  Result := HidHideRestartRequired or CpuRestartRequired or GameInputRestartRequired;
 end;
 
 function InitializeUninstall(): Boolean;
