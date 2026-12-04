@@ -5,6 +5,11 @@ using NAudio.CoreAudioApi.Interfaces;
 namespace SynCore.App.Services;
 internal sealed record GameRateSnapshot(bool FpsAvailable=false,int Fps=0,string FpsStatus="Sin juego activo",int[]? Frequencies=null,int Hz=0,string HzStatus="Sin juego activo",bool ConfirmHz=false);
 internal sealed record ControlCenterQuickCommand(string Key,string Value,string? RequestId=null);
+internal static class ControlCenterQuickCommandLimits
+{
+    // Turning DLSS 5 on waits for the game to confirm it, which takes well over a minute when it fails.
+    internal static TimeSpan Acknowledgment(string key)=>key=="dlss-enable"?TimeSpan.FromMinutes(3):TimeSpan.FromSeconds(10);
+}
 internal enum ControlCenterDlssState{NotPrepared,Compatible,Experimental,Active,Incompatible}
 internal sealed record ControlCenterQuickSnapshot(bool OsdEnabled,bool Fps,bool FrameTime,bool Cpu,bool Gpu,bool Ram,bool Vram,bool OwnMetrics,int? GameProcessId,DateTimeOffset? GameProcessStart,string GameName,string DisplayFrequency,ControlCenterDlssState DlssState=ControlCenterDlssState.NotPrepared,int OsdPosition=1,int OsdSize=100,string Theme="Predeterminado",bool ConsoleExiting=false,int SystemProfile=-1,int GamePriority=-1,string? PerformanceError=null,bool ShowGpuTemperature=false,bool ShowCpuTemperature=false,double? GpuTemperature=null,double? CpuTemperature=null,bool DlssAvailable=false,string? DlssStatus=null,GameRateSnapshot? Rates=null,double? FramesPerSecond=null,double? FrameTimeMilliseconds=null,double? CpuUsagePercent=null,double? GpuUsagePercent=null,ulong? RamUsageBytes=null,ulong? GpuVramUsageBytes=null,string? CompletedCommandId=null,int CommandProtocolVersion=0,string? SystemProfileText=null,string? GamePriorityText=null,bool GamePriorityWritable=true);
 internal sealed record ControlCenterAudioSnapshot(int? WindowsVolume,bool? WindowsMuted,int? GameVolume,bool? GameMuted,string? Error=null);

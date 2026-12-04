@@ -1,5 +1,6 @@
 import json
 import re
+import shutil
 from pathlib import Path
 import subprocess
 import sys
@@ -212,6 +213,11 @@ class InstallerInfrastructureTests(unittest.TestCase):
                     'SynCore.ControllerBroker.dll', 'SynCore.ControllerBroker.deps.json',
                     'SynCore.ControllerBroker.runtimeconfig.json', 'HIDMaestro.Core.dll']
                 for name in names: (output / name).write_bytes((name + commit).encode())
+                if output.name == 'helper':
+                    (output / 'NAudio.Wasapi.dll').write_bytes(b'audio')
+                    (output / 'SynCore.ControllerVirtualization.deps.json').write_text(json.dumps({'commit': commit, 'targets': {'net': {
+                        'helper': {'runtime': {'SynCore.ControllerVirtualization.dll': {}}},
+                        'NAudio.Wasapi/2.2.1': {'runtime': {'lib/netstandard2.0/NAudio.Wasapi.dll': {}}}}}}))
                 if output.name == 'broker': (output / 'LibreHardwareMonitorLib.dll').write_bytes(b'cpu-library')
             with mock.patch.object(publisher.subprocess, 'check_output', return_value='10.0.400\n'), \
                  mock.patch.object(publisher.subprocess, 'run', side_effect=fake_run):
@@ -220,6 +226,11 @@ class InstallerInfrastructureTests(unittest.TestCase):
             helper = payload / 'SynCore.ControllerVirtualization.dll'
             packaged = package / 'Client/SynCore.ControllerVirtualization.dll'
             self.assertEqual(helper.read_bytes(), packaged.read_bytes())
+            self.assertEqual(publisher.sha256(package / 'Client/NAudio.Wasapi.dll'), manifest['Files']['Client/NAudio.Wasapi.dll'])
+            (root / 'incomplete').mkdir()
+            shutil.copy2(root / 'stage/controller-build/helper/SynCore.ControllerVirtualization.deps.json', root / 'incomplete')
+            with self.assertRaisesRegex(ValueError, 'dependency missing'):
+                publisher.copy_helper_dependencies(root / 'incomplete', root / 'incomplete')
             self.assertEqual(publisher.sha256(packaged), manifest['Files']['Client/SynCore.ControllerVirtualization.dll'])
             self.assertTrue(all(commit.encode() in (payload / name).read_bytes() for name in publisher.portable.HELPER))
 

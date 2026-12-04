@@ -24,6 +24,22 @@ internal static class ControllerVirtualizationFeature
     }
 }
 
+/// <summary>Stops a helper that fails on every start from being reopened for ever.</summary>
+internal sealed class HelperRestartBudget(int limit=3,TimeSpan? window=null)
+{
+    private readonly TimeSpan span=window??TimeSpan.FromMinutes(10);
+    private readonly Queue<DateTimeOffset> taken=new();
+    internal bool TryTake(DateTimeOffset now)
+    {
+        lock(taken)
+        {
+            while(taken.Count>0&&now-taken.Peek()>=span)taken.Dequeue();
+            if(taken.Count>=limit)return false;
+            taken.Enqueue(now);return true;
+        }
+    }
+}
+
 internal sealed record ControllerVirtualizationHelperStatus(bool Ready,string Message,string? PhysicalControllerId=null,string? VirtualControllerId=null,string State="VirtualizationActive");
 
 internal sealed class WindowsControllerVirtualizationSession(AppPaths paths,ILogger<WindowsControllerVirtualizationSession> logger):IControllerVirtualizationSession,IControllerHostResidency,IControllerControlCenterHost,IDisposable
@@ -32,13 +48,15 @@ internal sealed class WindowsControllerVirtualizationSession(AppPaths paths,ILog
     private readonly SemaphoreSlim gate=new(1,1);
     private HostHelper? host;
     private TaskCompletionSource<bool>? backendRestored;
-    private bool disposed;
+    private bool disposed,closing;
+    private readonly HelperRestartBudget restarts=new();
+    private ControlCenterQuickSnapshot? lastQuickState;private IReadOnlyList<ControllerControlCenterItem>? lastInventory;
     public event EventHandler? GuidePressed {add{} remove{}}
     public event Action<GuideButtonState>? GuideStateChanged;
     public event Action<ControlCenterQuickCommand>? QuickCommandReceived;
     public Task WaitForBackendRestoredAsync()=>Volatile.Read(ref backendRestored)?.Task??Task.CompletedTask;
-    public void SetQuickState(ControlCenterQuickSnapshot state){var current=host;if(current is not null)PublishSnapshot(current.StatusFile+".quick.json",state);}
-    public void SetControllerInventory(IReadOnlyList<ControllerControlCenterItem> items){var current=host;if(current is not null)PublishSnapshot(current.StatusFile+".controllers.json",items);}
+    public void SetQuickState(ControlCenterQuickSnapshot state){lastQuickState=state;var current=host;if(current is not null)PublishSnapshot(current.StatusFile+".quick.json",state);}
+    public void SetControllerInventory(IReadOnlyList<ControllerControlCenterItem> items){lastInventory=items;var current=host;if(current is not null)PublishSnapshot(current.StatusFile+".controllers.json",items);}
     private long lastSnapshotWarning;
     private void PublishSnapshot<T>(string file,T value)
     {
@@ -167,7 +185,12 @@ internal sealed class WindowsControllerVirtualizationSession(AppPaths paths,ILog
             }
             catch{quick.Dispose();guide.Dispose();activate.Dispose();activated.Dispose();deactivate.Dispose();deactivated.Dispose();stop.Dispose();throw;}
             host=new(process,activate,activated,deactivate,deactivated,stop,statusPath,journalPath,guide,quick);
-            var resident=host;resident.GuideMonitor=Task.Run(()=>{while(!resident.Process.HasExited){var signal=WaitHandle.WaitAny([resident.Stop,resident.Guide,resident.Quick],500);if(signal==0)return;if(signal==1)ReadGuideStates(resident);if(signal==2)ReadQuickCommands(resident);}});
+            var resident=host;resident.GuideMonitor=Task.Run(()=>
+            {
+                while(!resident.Process.HasExited){var signal=WaitHandle.WaitAny([resident.Stop,resident.Guide,resident.Quick],500);if(signal==0)break;if(signal==1)ReadGuideStates(resident);if(signal==2)ReadQuickCommands(resident);}
+                // Not awaited: releasing the old host waits for this monitor to finish.
+                if(!resident.Retired)_=Task.Run(()=>RecoverExitedHostAsync(resident));
+            });
             bool signaled=await Task.Run(()=>ready.WaitOne(TimeSpan.FromSeconds(20)),ct);
             ControllerVirtualizationHelperStatus? status=ReadStatus(statusPath);
             if(!signaled||status is not {Ready:true,State:"HostReady"})
@@ -179,6 +202,7 @@ internal sealed class WindowsControllerVirtualizationSession(AppPaths paths,ILog
 
     public async Task StopAsync(string reason,CancellationToken ct=default)
     {
+        if(reason is "GshShutdown" or "Dispose")closing=true;
         await gate.WaitAsync(ct).ConfigureAwait(false);
         try{await StopCoreAsync(reason).ConfigureAwait(false);if(reason is "GshShutdown" or "Dispose")await ShutdownHostCoreAsync(reason).ConfigureAwait(false);backendRestored?.TrySetResult(true);}
         catch(Exception ex){backendRestored?.TrySetException(ex);throw;}
@@ -205,10 +229,32 @@ internal sealed class WindowsControllerVirtualizationSession(AppPaths paths,ILog
 
     private async Task ShutdownHostCoreAsync(string reason)
     {
-        var current=host;if(current is null)return;current.Stop.Set();bool exited=await WaitForExitAsync(current.Process,TimeSpan.FromSeconds(15)).ConfigureAwait(false);
+        var current=host;if(current is null)return;current.Retired=true;current.Stop.Set();bool exited=await WaitForExitAsync(current.Process,TimeSpan.FromSeconds(15)).ConfigureAwait(false);
         if(!exited){logger.LogWarning("El host no terminó a tiempo ({Reason}); se activa su watchdog de rollback.",reason);current.Process.Kill(true);await WaitForExitAsync(current.Process,TimeSpan.FromSeconds(10)).ConfigureAwait(false);}
         await WaitForJournalCompletionAsync(current.JournalFile).ConfigureAwait(false);
         current.Dispose();host=null;machine.Reset();logger.LogInformation("Controller helper detenido. Motivo={Reason}",reason);
+    }
+    // The Xbox button is read by the helper process: if it ends on its own, start another one.
+    private async Task RecoverExitedHostAsync(HostHelper resident)
+    {
+        if(closing||disposed)return;
+        if(!restarts.TryTake(DateTimeOffset.UtcNow)){logger.LogWarning("El host de mando se ha cerrado repetidamente; no se vuelve a abrir automáticamente.");return;}
+        // The watchdog can need longer than one wait to give the controller back.
+        for(var attempt=1;attempt<=5;attempt++)
+        {
+            await Task.Delay(TimeSpan.FromSeconds(2)).ConfigureAwait(false);
+            try{await gate.WaitAsync().ConfigureAwait(false);}catch(ObjectDisposedException){return;}
+            try
+            {
+                if(closing||disposed||!ReferenceEquals(host,resident))return;
+                await ShutdownHostCoreAsync("HelperExitedUnexpectedly").ConfigureAwait(false);
+                await StartHostAsync(CancellationToken.None).ConfigureAwait(false);
+                if(lastQuickState is {} state)SetQuickState(state);if(lastInventory is {} items)SetControllerInventory(items);
+                logger.LogWarning("El host de mando se cerró de forma inesperada y se ha vuelto a abrir.");return;
+            }
+            catch(Exception ex){logger.LogWarning(ex,"No se pudo recuperar el host de mando. Intento={Attempt}",attempt);}
+            finally{gate.Release();}
+        }
     }
     private static async Task WaitForJournalCompletionAsync(string path)
     {
@@ -262,7 +308,7 @@ internal sealed class WindowsControllerVirtualizationSession(AppPaths paths,ILog
     }
     private sealed class HostHelper(Process process,EventWaitHandle activate,EventWaitHandle activated,EventWaitHandle deactivate,EventWaitHandle deactivated,EventWaitHandle stop,string statusFile,string journalFile,EventWaitHandle guide,EventWaitHandle quick):IDisposable
     {
-        public long QuickOffset,GuideOffset;public EventWaitHandle Quick{get;}=quick;public EventWaitHandle Guide{get;}=guide;public Task GuideMonitor{get;set;}=Task.CompletedTask;
+        public volatile bool Retired;public long QuickOffset,GuideOffset;public EventWaitHandle Quick{get;}=quick;public EventWaitHandle Guide{get;}=guide;public Task GuideMonitor{get;set;}=Task.CompletedTask;
         public Process Process{get;}=process;public EventWaitHandle Activate{get;}=activate;public EventWaitHandle Activated{get;}=activated;public EventWaitHandle Deactivate{get;}=deactivate;public EventWaitHandle Deactivated{get;}=deactivated;public EventWaitHandle Stop{get;}=stop;public string StatusFile{get;}=statusFile;public string JournalFile{get;}=journalFile;public string? PhysicalControllerId{get;set;}public string? VirtualControllerId{get;set;}
         public void Dispose(){Stop.Set();try{GuideMonitor.GetAwaiter().GetResult();}catch{}Quick.Dispose();Guide.Dispose();Activate.Dispose();Activated.Dispose();Deactivate.Dispose();Deactivated.Dispose();Stop.Dispose();Process.Dispose();}
     }

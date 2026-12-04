@@ -379,7 +379,8 @@ internal static class ControllerVirtualizationHost
         File.AppendAllText(options.StatusFile+".quick.commands",JsonSerializer.Serialize(requireAcknowledgment?command:command with{RequestId=null})+"\n",new UTF8Encoding(false));using var signal=EventWaitHandle.OpenExisting($"Local\\GSH.ControllerVirtualization.Quick.{options.SessionId}");signal.Set();
         if(!requireAcknowledgment)return;
         var started=Stopwatch.StartNew();
-        while(started.Elapsed<TimeSpan.FromSeconds(10))
+        var limit=ControlCenterQuickCommandLimits.Acknowledgment(command.Key);
+        while(started.Elapsed<limit)
         {
             var state=ReadQuickSnapshot(options.StatusFile+".quick.json");
             if(state is{} completed&&completed.CompletedCommandId==command.RequestId){if(completed.PerformanceError is{} error)throw new InvalidOperationException(error);return;}

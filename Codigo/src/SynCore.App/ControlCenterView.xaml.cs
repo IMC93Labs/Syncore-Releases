@@ -51,7 +51,10 @@ public partial class ControlCenterView:UserControl
             var value=await Task.Run(()=>audio.Read(context?.GameProcessId,context?.GameProcessStart));if(pendingAudio>0||snapshot?.GameProcessId!=context?.GameProcessId||snapshot?.GameProcessStart!=context?.GameProcessStart)return;
             applying=true;try{SetAudio("windows-volume",value.WindowsVolume);SetNullableToggle("windows-mute",value.WindowsMuted);}finally{applying=false;}
             if(value.Error is not null)QuickStatus.Text=value.Error;
-        }finally{refreshing=false;}
+        }
+        // Called without anyone waiting for it and from event handlers: an audio failure must never close the Control Center.
+        catch(Exception){QuickStatus.Text="El audio no está disponible en este momento.";}
+        finally{refreshing=false;}
     }
     private ComboBox? editingChoice;
     internal bool CancelChoice(){var choice=editingChoice??rows.Values.Select(x=>x.Input).OfType<ComboBox>().FirstOrDefault(x=>x.IsDropDownOpen);if(choice?.IsDropDownOpen!=true)return false;ConsoleChoiceInteraction.Attach(choice).Cancel();editingChoice=null;FocusRow();return true;}
@@ -144,7 +147,8 @@ public partial class ControlCenterView:UserControl
             if(key.StartsWith("windows-")||key is "game-volume" or "game-mute"){pendingAudio++;await audioChanges.WaitAsync();try{await Task.Run(()=>audio.Set(key,value,context?.GameProcessId,context?.GameProcessStart));}finally{pendingAudio--;audioChanges.Release();}await RefreshAudioAsync();}
             else if(command is not null){await command(new(key,value,request));if(key is "system-profile" or "game-priority")QuickStatus.Text="Aplicado durante esta sesión";}else throw new InvalidOperationException("No disponible");QuickStatus.Text=snapshot?.PerformanceError??"";
         }
-        catch(Exception ex)when(ex is InvalidOperationException or System.Runtime.InteropServices.COMException or System.IO.IOException or UnauthorizedAccessException or WaitHandleCannotBeOpenedException or System.ComponentModel.Win32Exception){pendingCommand=null;if(snapshot is{} original)SetQuickSnapshot(original);QuickStatus.Text=ex.Message;await RefreshAudioAsync();}
+        // This is an event handler: anything left unhandled here ends the process that listens to the Xbox button.
+        catch(Exception ex){pendingCommand=null;if(snapshot is{} original)SetQuickSnapshot(original);QuickStatus.Text=ex.Message;await RefreshAudioAsync();}
         finally{pendingCommand=null;}
     }
 }

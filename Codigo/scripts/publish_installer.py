@@ -45,6 +45,18 @@ def copy_tree_contents(source, destination):
         shutil.copytree(item, target) if item.is_dir() else shutil.copy2(item, target)
 
 
+def copy_helper_dependencies(helper, client):
+    """The in-game Control Center runs from the broker Client folder, so every assembly it declares must be there."""
+    deps = json.loads((helper / "SynCore.ControllerVirtualization.deps.json").read_bytes())
+    for target in deps["targets"].values():
+        for library in target.values():
+            for asset in library.get("runtime", {}):
+                name = Path(asset).name
+                if not (helper / name).is_file():
+                    raise ValueError("Controller helper dependency missing from build: " + name)
+                shutil.copy2(helper / name, client / name)
+
+
 def validate_payload_shape(payload, app_file_count):
     payload = Path(payload)
     if (payload / "BrokerPackage/BrokerPackage").exists():
@@ -158,6 +170,7 @@ def build_controller_payload(root, payload, version, commit, controller_dotnet, 
     client.mkdir()
     for name in portable.HELPER:
         shutil.copy2(helper / name, client / name)
+    copy_helper_dependencies(helper, client)
     for name in ["SynCore.ControllerBroker.dll", "SynCore.ControllerBroker.deps.json",
                  "SynCore.ControllerBroker.runtimeconfig.json", "HIDMaestro.Core.dll"]:
         shutil.copy2(broker / name, package / name)
