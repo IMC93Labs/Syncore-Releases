@@ -211,6 +211,8 @@ public sealed class GameInstallation
     public DateTimeOffset? AntiUacConfiguredUtc { get; set; }
     public string DetectedSource { get; set; } = "Manual";
     public DateTimeOffset? LastVerifiedUtc { get; set; }
+    // Program a shortcut or script used to start, remembered once it has been deleted.
+    public string? DeletedProgramPath { get; set; }
     public bool ExecutableExists { get; set; }
     public bool ShortcutExists { get; set; }
     public string? Notes { get; set; }

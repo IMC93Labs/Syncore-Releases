@@ -22,6 +22,7 @@ public sealed class LibraryService(
     public async Task<Game> SaveAsync(Game game, GameInstallation? installation, CancellationToken ct = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(game.Name);
+        var resolvedTarget=installation?.ResolvedExecutablePath;
         var previous = await games.GetAsync(game.Id, ct);
         if(previous?.RemoteContentDeletedUtc is not null&&!game.IsRemovedFromLibrary){game.Id=Guid.NewGuid();previous=null;}
         if(previous is null)
@@ -53,6 +54,7 @@ public sealed class LibraryService(
             if(!ValidExecutable(installation.ResolvedExecutablePath))installation.ResolvedExecutablePath=null;
             if(!ValidExecutable(installation.ExecutablePath))installation.ExecutablePath=null;
             installation.LaunchPath ??= installation.ShortcutPath ?? installation.ExecutablePath;
+            installation.DeletedProgramPath=await DeletedProgramAsync(installation,resolvedTarget,ct);
             installation.ResolvedExecutablePath ??= ValidExecutable(installation.ExecutablePath)?installation.ExecutablePath:ValidExecutable(installation.LaunchPath)?installation.LaunchPath:null;
             installation.ExecutablePath ??= installation.ResolvedExecutablePath;
             installation.ExecutableExists = !string.IsNullOrWhiteSpace(installation.ResolvedExecutablePath) && File.Exists(installation.ResolvedExecutablePath);
@@ -63,6 +65,17 @@ public sealed class LibraryService(
         if (installation is not null) await AuditAsync("InstallationLocated", game.Id, "SaveDeviceInstallation", installation.IsInstalled ? "Installed" : "NotInstalled", ct);
         if (!previousCategories.SetEquals(game.Categories)) await audit.AppendAsync(new AuditEntry { EventType = "CategoryChanged", GameId = game.Id, Operation = "AssignCategories", Result = "Completed", Message = "Categorías actualizadas en el registro local." }, ct);
         return game;
+    }
+    // A deleted program is never stored as resolved; it is noted apart so a leftover shortcut does not look installed.
+    private async Task<string?> DeletedProgramAsync(GameInstallation installation,string? requested,CancellationToken ct)
+    {
+        if(!GameInstallationRepository.IsIndirectLauncher(installation.LaunchPath)||installation.ResolvedExecutablePath is not null)return null;
+        var stored=await installations.GetAsync(installation.GameId,installation.DeviceId,ct);
+        if(stored is null||!string.Equals(stored.LaunchPath,installation.LaunchPath,StringComparison.OrdinalIgnoreCase))return null;
+        var known=stored.ResolvedExecutablePath??stored.DeletedProgramPath;
+        // Only a program that was really stored before counts, not a guess that never existed.
+        if(known is null||requested is not null&&!string.Equals(requested,known,StringComparison.OrdinalIgnoreCase))return null;
+        return File.Exists(known)?null:known;
     }
     private static bool ValidExecutable(string? path)=>!string.IsNullOrWhiteSpace(path)&&Path.IsPathFullyQualified(path)&&Path.GetExtension(path).Equals(".exe",StringComparison.OrdinalIgnoreCase)&&File.Exists(path);
 

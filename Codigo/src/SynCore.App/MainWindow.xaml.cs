@@ -331,6 +331,7 @@ public partial class MainWindow : Window
     {
         // An open editor or dialog is left alone; the next activation checks again.
         if(App.IsRepairSimulation||integratedEditor is not null||!IsVisible||OwnedWindows.Count>0)return;
+        await ViewModel.CheckInstallationsOnDiskAsync();
         await ViewModel.CheckDriveForChangesAsync(DateTimeOffset.UtcNow);
     }
     private async void Window_Loaded(object sender,RoutedEventArgs e)
